@@ -1,0 +1,39 @@
+import js from '@eslint/js'
+import globals from 'globals'
+import tseslint from 'typescript-eslint'
+
+export default tseslint.config(
+  {
+    ignores: ['**/dist/**', '**/node_modules/**', '**/coverage/**', '**/.vite/**'],
+  },
+  js.configs.recommended,
+  ...tseslint.configs.recommended,
+  {
+    files: ['packages/**/*.ts'],
+    languageOptions: {
+      globals: { ...globals.browser },
+    },
+    rules: {
+      // 内核要保持可移植：先把最容易偷偷破功的两条按住
+      'no-restricted-globals': [
+        'error',
+        { name: 'location', message: '内核不解析 URL，路由由宿主注入 router' },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "CallExpression[callee.object.name='document'][callee.property.name='write']",
+          message: '禁止 document.write：会毁掉宿主的 DOM 解析流程',
+        },
+      ],
+    },
+  },
+  {
+    files: ['scripts/**/*.mjs', '**/*.config.{js,ts,mjs}', 'apps/**/*.js'],
+    languageOptions: {
+      globals: { ...globals.node },
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+    },
+  },
+)

@@ -60,13 +60,19 @@ docs: 补充 iframe 场景的限制说明
 ## 本地开发
 
 ```bash
-corepack enable
+corepack enable          # 首次：启用 package.json 里声明的 pnpm 版本
 pnpm install
-pnpm dev          # 起 playground（原生 HTML 页面，验证 IIFE 形态）
-pnpm test         # Vitest
-pnpm test:e2e     # Playwright（首次需 pnpm exec playwright install msedge）
-pnpm build        # 产出 dist/*.mjs / *.cjs / taplu.iife.js / *.d.ts
+pnpm dev                 # 构建 + 起 playground（原生 HTML 页面，验证 IIFE 形态）
+pnpm lint                # ESLint
+pnpm typecheck           # tsc --noEmit
+pnpm test                # Vitest
+pnpm build               # 产出 dist/taplu.mjs · taplu.cjs · taplu.iife.js · taplu.css · *.d.ts
+pnpm verify:iife         # 三产物 + 全局 TapLu + 零依赖的自动校验
+pnpm test:e2e            # Playwright（首次需 pnpm exec playwright install --with-deps msedge）
 ```
+
+> **Windows 上 `corepack enable` 报 `EPERM`**（node 装在 `C:\Program Files\nodejs`，没写权限）时不要用管理员权限硬来，直接 `corepack pnpm <命令>` 即可，行为一样。
+> 全局 npm 坏掉（`npm i -g` 报 `MODULE_NOT_FOUND: ./cache/policy.js`）也不影响本项目——所有脚本都用本地 `node_modules/.bin`，`npm run build` 同样能跑。
 
 `apps/playground` 不引入任何框架，是「`<script>` 一行接入」这个承诺的验收现场——如果它跑不起来，说明对外承诺已经坏了。
 

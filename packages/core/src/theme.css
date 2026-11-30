@@ -1,0 +1,56 @@
+/*
+ * TapLu 主题变量与最小骨架。
+ *
+ * 这里**不放**遮罩、气泡、箭头这些真实控件的样式——那层由 renderer 负责
+ * （第一版是 driver.js，带自己的 CSS）。这个文件只做两件事：
+ *   1. 定义宿主可以覆盖的主题变量
+ *   2. 让 `<link rel="stylesheet" href=".../taplu.css">` 这一步永远不是空操作
+ */
+
+:root {
+  --taplu-primary: #2563eb;
+  --taplu-primary-contrast: #ffffff;
+  --taplu-text: #111827;
+  --taplu-muted: #6b7280;
+  --taplu-surface: #ffffff;
+  --taplu-border: #e5e7eb;
+
+  --taplu-overlay: rgba(17, 24, 39, 0.62);
+  --taplu-radius: 10px;
+  --taplu-shadow: 0 12px 32px -8px rgba(17, 24, 39, 0.28);
+
+  --taplu-font: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
+    'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --taplu-z: 2147483000;
+}
+
+/* 宿主把 data-taplu-theme 挂到 <html> 或容器上时，主题从这一层继承 */
+[data-taplu-theme] {
+  color: var(--taplu-text);
+  font-family: var(--taplu-font);
+}
+
+/* 引导运行时的根节点：所有渲染内容都挂在它下面，卸载时整块移除 */
+.taplu-root {
+  position: fixed;
+  inset: 0;
+  z-index: var(--taplu-z);
+  pointer-events: none;
+}
+
+.taplu-root > * {
+  pointer-events: auto;
+}
+
+/* 无障碍：引导进行中给宿主一个可读的当前状态（视觉隐藏） */
+.taplu-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

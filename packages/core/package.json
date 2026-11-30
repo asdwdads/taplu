@@ -1,0 +1,38 @@
+{
+  "name": "taplu",
+  "version": "0.1.0-dev.0",
+  "description": "TapLu · 踏路 — drop-in interactive product tours for any web page. One script + one JSON.",
+  "author": "沁航",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": ["*.css"],
+  "main": "./dist/taplu.cjs",
+  "module": "./dist/taplu.mjs",
+  "types": "./dist/index.d.ts",
+  "unpkg": "./dist/taplu.iife.js",
+  "jsdelivr": "./dist/taplu.iife.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/taplu.mjs",
+      "require": "./dist/taplu.cjs"
+    },
+    "./style.css": "./dist/taplu.css",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "keywords": [
+    "product-tour",
+    "onboarding",
+    "guided-tour",
+    "walkthrough",
+    "tooltip",
+    "highlight",
+    "user-onboarding"
+  ],
+  "scripts": {
+    "build": "vite build && tsc -p tsconfig.json --emitDeclarationOnly --outDir dist"
+  }
+}

@@ -19,7 +19,7 @@ TapLu 是一个**页面内交互式引导**的运行时：你把「先点这里�
 
 它不假装自己是平台：没有后台、没有数据库、不用注册账号、不用 Docker。配置从哪来由你决定——一起来的 `memoryStore(flow)`，或者你自己的接口 `httpStore('/api/guides')`。
 
-**当前状态：设计阶段。** 数据模型与 API 契约已经定稿（[docs/01-契约-数据模型与API.md](docs/01-契约-数据模型与API.md)），代码尚未开始。下面的用法是**契约里的目标形态**，不是已经能跑的东西。请勿在生产环境依赖。
+**当前状态：M1（脚手架）已完成，运行时逻辑尚未开始。** 数据模型与 API 契约已定稿（[docs/01-契约-数据模型与API.md](docs/01-契约-数据模型与API.md)），构建链路能把内核打成 ESM / CJS / IIFE 三种产物，`apps/playground` 用纯 `<script>` 加载 IIFE 并校验全局变量、主题样式与零依赖——这条链路每天都在 CI 里被验一遍。但**播放、跨页、拾取器都还没写**：下面的用法是契约里的目标形态，不是已经能跑的东西。请勿在生产环境依赖。
 
 ---
 
@@ -201,6 +201,7 @@ guide.on('end', () => { /* 只在这时才该写"已完成" */ })
 ## 路线图
 
 - [x] 数据模型与运行时 API 契约（[docs/01](docs/01-契约-数据模型与API.md)）
+- [x] **M0 脚手架**：pnpm workspace + Vite 多入口 + TS + ESLint，三产物（ESM/CJS/IIFE）与 `taplu.css` 可出，`apps/playground` 纯 `<script>` 验收
 - [ ] **M1 内核**：resolver + controller + driver.js renderer + memoryStore，`<script>` 能跑一条三步骤的引导
 - [ ] **M2 跨页**：flow 串联、sessionStorage 进度、httpStore
 - [ ] **M3 拾取器**：`enterPickMode()` 页内点选元素生成步骤（含候选链采集）

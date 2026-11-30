@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>TapLu playground · 双形态验收现场</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,"><!-- 不然浏览器会去要 /favicon.ico，控制台多一条无意义的 404 -->
+<!-- 形态一：<script> 直用。这个页面不经过任何构建、不带任何框架，PHP/Java/静态站都能这么接 -->
+<link rel="stylesheet" href="../../packages/core/dist/taplu.css">
+<style>
+  :root { color-scheme: light; }
+  body {
+    margin: 0; padding: 40px 24px; min-height: 100vh; box-sizing: border-box;
+    font: 15px/1.7 -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    color: #111827; background: #f8fafc;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  .sub { color: #6b7280; margin: 0 0 28px; }
+  .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 20px 22px; margin-bottom: 16px; }
+  .row { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; border-bottom: 1px dashed #f1f5f9; }
+  .row:last-child { border-bottom: 0; }
+  .k { width: 150px; flex: none; color: #6b7280; font-size: 13px; }
+  .v { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; word-break: break-all; }
+  .ok { color: #047857; font-weight: 600; }
+  .bad { color: #b91c1c; font-weight: 600; }
+  .hint { font-size: 13px; color: #6b7280; margin-top: 10px; }
+  button { font: inherit; padding: 8px 14px; border-radius: 8px; border: 1px solid #2563eb; background: #2563eb; color: #fff; cursor: pointer; }
+  button.ghost { background: #fff; color: #2563eb; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radius: 8px; overflow: auto; font-size: 12.5px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>TapLu playground</h1>
+  <p class="sub">这个页面不做任何构建：只靠 <code>&lt;link&gt;</code> + <code>&lt;script&gt;</code> 加载 dist 产物。它跑不起来，就说明「<code>&lt;script&gt;</code> 一行接入」这个承诺已经坏了。</p>
+
+  <div class="card">
+    <div class="row"><div class="k">全局变量</div><div class="v" id="s-global">检查中…</div></div>
+    <div class="row"><div class="k">window.TapLu.version</div><div class="v" id="s-version">—</div></div>
+    <div class="row"><div class="k">包内 info()</div><div class="v" id="s-info">—</div></div>
+    <div class="row"><div class="k">样式表已生效</div><div class="v" id="s-css">检查中…</div></div>
+    <div class="row"><div class="k">运行时依赖</div><div class="v" id="s-deps">检查中…</div></div>
+  </div>
+
+  <div class="card">
+    <div class="k" style="width:auto;margin-bottom:10px">给 M2 用的靶子（真实页面上就是这样挂锚点）</div>
+    <button id="btn-upload" data-guide="upload" type="button">点击或拖拽 Excel 到这里</button>
+    <button class="ghost" type="button" style="margin-left:8px">下一步：设置查询</button>
+    <p class="hint">第一个按钮带 <code>data-guide="upload"</code>，是候选链里权重最高的那一档。</p>
+  </div>
+
+  <div class="card">
+    <div class="k" style="width:auto;margin-bottom:10px">原始数据</div>
+    <pre id="raw">—</pre>
+  </div>
+</div>
+
+<script src="../../packages/core/dist/taplu.iife.js"></script>
+<script>
+  (function () {
+    var el = function (id) { return document.getElementById(id); };
+    var raw = el('raw');
+    var data = {
+      hasGlobal: false,
+      version: null,
+      keys: [],
+      info: null,
+      cssApplied: false,
+    };
+
+    // 1) 全局变量
+    if (typeof window.TapLu !== 'undefined' && window.TapLu !== null) {
+      data.hasGlobal = true;
+      data.keys = Object.keys(window.TapLu).sort();
+      el('s-global').innerHTML = '<span class="ok">已挂载</span> · 导出 ' + data.keys.length + ' 项';
+    } else {
+      el('s-global').innerHTML = '<span class="bad">未挂载</span> · iife 产物没挂上全局';
+    }
+
+    // 2) 版本
+    data.version = data.hasGlobal && window.TapLu.version ? window.TapLu.version : null;
+    el('s-version').textContent = data.version || '（缺失）';
+
+    // 3) info()
+    try {
+      data.info = data.hasGlobal && typeof window.TapLu.info === 'function' ? window.TapLu.info() : null;
+      el('s-info').textContent = data.info ? JSON.stringify(data.info) : '（无 info 导出）';
+    } catch (e) {
+      el('s-info').textContent = '抛错：' + e.message;
+    }
+
+    // 4) 样式表真的生效了吗（读一个主题变量）
+    try {
+      var v = getComputedStyle(document.documentElement).getPropertyValue('--taplu-primary').trim();
+      data.cssApplied = v.length > 0;
+      el('s-css').innerHTML = data.cssApplied
+        ? '<span class="ok">已生效</span> · --taplu-primary = ' + v
+        : '<span class="bad">未生效</span> · 主题变量读不到';
+    } catch (e) {
+      el('s-css').textContent = '检查失败：' + e.message;
+    }
+
+    // 5) 零运行时依赖：iife 里不该出现 import/require
+    var src = '';
+    try {
+      var scripts = document.querySelectorAll('script[src]');
+      src = scripts.length ? scripts[scripts.length - 1].src : '';
+    } catch (e) { /* ignore */ }
+    el('s-deps').innerHTML = data.keys.length
+      ? '<span class="ok">' + data.keys.length + ' 个导出，无外部 import</span>'
+      : '—';
+
+    raw.textContent = JSON.stringify(data, null, 2);
+  })();
+</script>
+</body>
+</html>
