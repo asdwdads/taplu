@@ -1,0 +1,229 @@
+# TapLu · 踏路
+
+> 给任何网页加一层「一步步教用户怎么操作」的引导。一个 JS 文件 + 一份 JSON，零部署。
+
+<p>
+  <img alt="license" src="https://img.shields.io/badge/license-Apache--2.0-blue.svg">
+  <img alt="status" src="https://img.shields.io/badge/status-v0.1%20in%20design-orange.svg">
+  <img alt="deps" src="https://img.shields.io/badge/runtime%20deps-0-brightgreen.svg">
+  <img alt="formats" src="https://img.shields.io/badge/formats-ESM%20%7C%20CJS%20%7C%20IIFE-8a2be2.svg">
+</p>
+
+**中文** ｜ [English](docs/README.en.md)（待补）
+
+---
+
+## 这是什么
+
+TapLu 是一个**页面内交互式引导**的运行时：你把「先点这里、再填这个、然后点发布」写成一份 JSON，它负责在真实页面上高亮元素、挡住其余部分、弹出解说、等用户真的点了才走下一步。
+
+它不假装自己是平台：没有后台、没有数据库、不用注册账号、不用 Docker。配置从哪来由你决定——一起来的 `memoryStore(flow)`，或者你自己的接口 `httpStore('/api/guides')`。
+
+**当前状态：设计阶段。** 数据模型与 API 契约已经定稿（[docs/01-契约-数据模型与API.md](docs/01-契约-数据模型与API.md)），代码尚未开始。下面的用法是**契约里的目标形态**，不是已经能跑的东西。请勿在生产环境依赖。
+
+---
+
+## 为什么又造一个
+
+写教程的三种死法：
+
+1. **截图教程**——产品一改版，图就过期了，而且用户根本不看文档。
+2. **录屏/GIF**——只能看不能做，用户看完还是卡在同一步。
+3. **在代码里硬编码一套引导**——第一次能跑，第二次产品改结构就断，且换一个系统要重写。
+
+市面上已有的东西，两条路都走偏了：
+
+| 类型 | 代表 | 问题 |
+|---|---|---|
+| SaaS 平台 | Userflow、Appcues | 数据在别人服务器、按 MAU 收费、要埋 SDK 和账号体系 |
+| 开源平台 | [Usertour](https://github.com/usertour/usertour) | 自托管要 Docker + 数据库 + 账号，仍然是一整个平台；`ee` 目录另有许可 |
+| 前端库 | [driver.js](https://driver.js.org)、[Intro.js](https://introjs.com)、[Shepherd](https://shepherdjs.dev) | 只能玩**当前页面上已经存在**的元素；跨页就断；元素一改版就找不到，报错还得你自己兜 |
+
+TapLu 想占的位置是这中间那一格：**库的部署成本，平台的能力边界**。
+
+---
+
+## 它长什么样
+
+> 演示 GIF 待补（`docs/assets/demo.gif`）。在能跑之前不放假的截图。
+
+一个引导步骤由这些东西组成：
+
+```jsonc
+{
+  "id": "click-upload",
+  "target": {                       // 目标元素：不是一条写死的选择器，而是一条候选链
+    "candidates": [
+      { "kind": "attr", "expr": "data-guide=\"upload\"", "weight": 100 },
+      { "kind": "id",   "expr": "wz-drop",               "weight": 80 },
+      { "kind": "text", "expr": "点击或拖拽 Excel 到这里", "weight": 40 }
+    ],
+    "expect": { "tag": "div" }
+  },
+  "placement": "bottom",
+  "content": {
+    "title": "先上传你的表格",
+    "body": "第一行要是表头，日期和姓名各占一列就行。",
+    "blocks": [{ "type": "image", "src": "/guide/upload.png" }]
+  },
+  "highlight": { "mask": true, "padding": 8, "radius": 10, "pulse": true },
+  "advance": {
+    "mode": "action",                 // 必须真的操作了才走
+    "action": { "event": "change", "target": "@self", "timeoutMs": 20000, "onTimeout": "skip" }
+  },
+  "allow": { "skip": false, "previous": true, "clickOutside": "block", "close": true }
+}
+```
+
+`allow` 那几行合起来就是「只能点下一步才能继续」：`skip:false` + `clickOutside:'block'` + `close:false`。
+
+---
+
+## 三分钟上手（目标形态）
+
+### 方式一：HTML 里一行 `<script>`
+
+任何后端都行——PHP、Java、Django、静态站、甚至一个挂在别人系统里的 iframe：
+
+```html
+<link rel="stylesheet" href="https://unpkg.com/taplu/dist/taplu.css">
+<script src="https://unpkg.com/taplu/dist/taplu.iife.js"></script>
+
+<script>
+  TapLu.start({
+    store: TapLu.httpStore('/api/guides'),   // 或 memoryStore(flow)
+    router: TapLu.hashRouter(),              // 或 historyRouter()，或自己实现两行
+  })
+</script>
+```
+
+全局变量就是 `TapLu`，没有别的依赖，也不需要构建工具。
+
+### 方式二：npm + Vue / React
+
+```bash
+pnpm add taplu
+```
+
+```js
+import { createGuide, memoryStore, historyRouter } from 'taplu'
+
+const guide = createGuide({
+  store: memoryStore(flow),
+  router: historyRouter(),
+  theme: { primary: '#2563eb' },
+})
+
+guide.start()
+guide.on('step', ({ index, total, step }) => { /* 一行转成 ref 就行 */ })
+guide.on('end', () => { /* 只在这时才该写"已完成" */ })
+```
+
+**TapLu 只做薄包装，不绑框架。** 内核是纯 TS + DOM，零框架依赖；Vue/React 适配层（`useGuide`）是以后的事，目前只保证事件回调带完整快照（`{ index, total, step, canPrev, canNext }`），你在自己项目里三十行就能封出来，且**不会因为你把状态塞进组件而断掉跨页续播**——路由切换时该销毁的是监听，不是引导实例本身。
+
+---
+
+## 能做什么
+
+| 能力 | 状态 |
+|---|---|
+| 高亮元素 + 遮住其余区域（可配颜色、内边距、圆角、呼吸动画） | 契约已定 |
+| 介绍框：标题 + 正文 + 图片/视频/富文本块 | 契约已定 |
+| 位置：上/下/左/右/自动/居中 | 契约已定 |
+| 只许点「下一步」（禁跳过、禁点外部、禁 ESC） | 契约已定 |
+| 是否显示「上一步」、是否允许跳过/关闭 | 契约已定 |
+| **必须真的操作**：监听点击/输入/变化/路由跳转，超时按策略跳过或中止 | 契约已定 |
+| **跨页续播**：flow 之间用 `next` 串联，`sessionStorage` 保存 30 分钟窗口 | 契约已定 |
+| **元素点选器**：在页面里直接点元素生成步骤，不装浏览器扩展 | 契约已定 |
+| **选择器自愈**：候选链逐级降级，全落空时上报 miss 而不是炸掉页面 | 契约已定 |
+| 同源 iframe / 小程序 `<web-view>` 内的引导 | 契约已定 |
+| 进度记录：哪一步停了、哪一步找不到元素 | 契约已定 |
+| 无障碍（焦点陷落、`aria-live`、键盘操作） | 待设计 |
+| 多语言文案 | 待设计 |
+
+「状态」这一栏只写到这里为止——写「已定」就代表设计定稿、尚未实现，不做进度表演。
+
+---
+
+## 跟别人比，差在哪
+
+**① 选择器不是一条，是一条链。**
+点选器记录元素时，不只记一条 `div.a > div:nth-child(3) > button`，而是同时记住 `data-guide`、`id`、`aria-label`、稳定文本、结构路径。产品改版后结构变了，前面的候选失效，后面的接上——引导不会一声不响地断在半路。真的全失效了，它会**上报**（哪一步、哪个页面、试过哪些选择器），而不是只在控制台打一行没人看的 warn。
+
+竞品的做法通常是让你手动写 `data-tour="step-2"` 并祈祷后人别删。我们把这件事反过来：**断链是产品迭代的必然，把它变成可观测的数据才是解法。**
+
+**② 零部署。** 平台级的竞品要你 `docker compose up` 起一套服务，还要建账号、配项目、装 SDK。TapLu 是「下载一个文件、写一份 JSON」。
+
+**③ 拾取器在页面里，不在浏览器扩展里。** Usertour 的 OpenPicker 是 Chrome 扩展（装扩展 → 开新标签 → 回填配置），我们是 `guide.enterPickMode()`，点一下就生成步骤。
+
+**④ iframe / web-view 是一等公民。** 企业后台大量活在小程序 `<web-view>` 和 iframe 里，那些「在顶层窗口找元素」的方案在那里全废。
+
+**⑤ 中文场景。** 文案排版、直出国内 CDN、离线可用、不需要翻墙。
+
+---
+
+## 设计原则
+
+1. **绝不阻断宿主页面。** 引导自己出错（元素找不到、JSON 格式不对、主题色写错）时，最坏结果是不出现，不是白屏。所有内部异常 `try/catch` 后 `console.warn` 并与宿主无关。
+2. **绝不锁死用户。** 除非配置明确要求「只能点下一步」，用户永远有路可退——`ESC`、点遮罩、关按钮。
+3. **数据坏了不白屏。** JSON 校验失败 → 不播放 + 一条清晰的报错，页面照常能用。
+4. **一页一 flow。** 同一页面同时只播放一条，其余排队。
+5. **只有真的走完才写「已完成」。** 中途关闭不算，避免用户下次再也不弹。
+
+---
+
+## 架构
+
+```
+            宿主页面（HTML / Vue / React / iframe / web-view）
+                              │
+                    ┌─────────▼──────────┐
+                    │   controller       │  生命周期、队列、跨页、进度
+                    └────┬──────────┬────┘
+                         │          │
+              ┌──────────▼──┐   ┌───▼──────────┐
+              │  resolver   │   │  renderer    │   ← driver.js 在这里（可替换）
+              │ 候选链自愈  │   │ 遮罩/气泡/滚动│
+              └──────┬──────┘   └──────────────┘
+                     │
+        ┌────────────▼─────────────┐
+        │  store（你提供）          │  memory / localStorage / HTTP
+        │  loadFlow saveProgress …  │
+        └──────────────────────────┘
+```
+
+`renderer` 是一层接口（`mount/show/hide/destroy`），第一版用 [driver.js](https://driver.js.org)（MIT、零依赖、约 15KB gzip）实现高亮与气泡；接口隔开意味着将来换自研渲染层不动上层一行。
+
+> 顺带说明许可选择：`Intro.js` 与 `Shepherd.js` 16.x 都是 **AGPL-3.0**，商业项目引入会有传染风险，因此**不引入、不参考其源码**。TapLu 内核用 Apache-2.0（带专利授权），第三方只碰 MIT。
+
+---
+
+## 路线图
+
+- [x] 数据模型与运行时 API 契约（[docs/01](docs/01-契约-数据模型与API.md)）
+- [ ] **M1 内核**：resolver + controller + driver.js renderer + memoryStore，`<script>` 能跑一条三步骤的引导
+- [ ] **M2 跨页**：flow 串联、sessionStorage 进度、httpStore
+- [ ] **M3 拾取器**：`enterPickMode()` 页内点选元素生成步骤（含候选链采集）
+- [ ] **M4 门面**：演示页、文档站、`useGuide` 适配层
+- [ ] **M5 生态**：Vue/React 示例、断链上报看板（可选）
+
+验收样例不用玩具页面：拿真实系统的「新建查分活动 → 设置 → 发布」这条线跑通。
+
+---
+
+## 名字
+
+**Tap**（点）+ **Lu**（路）：点着点着，路就出来了。中文写作**踏路**。
+
+---
+
+## 参与
+
+- 提 Bug / 要功能：用 [Issue 模板](.github/ISSUE_TEMPLATE)
+- 改代码：先看 [CONTRIBUTING.md](CONTRIBUTING.md)，PR 前请跑 `pnpm lint && pnpm test`
+- 交流请遵守 [行为准则](CODE_OF_CONDUCT.md)
+- 安全问题请走私密渠道，见 [SECURITY.md](SECURITY.md)
+
+## 许可
+
+[Apache-2.0](LICENSE) © TapLu contributors

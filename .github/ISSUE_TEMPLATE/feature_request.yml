@@ -1,0 +1,55 @@
+name: ✨ 功能建议
+description: 提出能力、配置项或场景上的建议
+title: "[feat] "
+labels: ["enhancement", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请写**你要解决的问题**，而不只是「加一个配置项」。同一个问题往往有更省事的解法。
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 你遇到什么问题
+      placeholder: 我们的后台是 iframe 套 iframe，引导找不到第二层里的元素。
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 你希望的解法
+      placeholder: 能配置「在第几层 iframe 里找」，或者自动向下钻一层。
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 你试过的替代方案
+      description: 现在靠什么绕过去的？为什么不够用？
+
+  - type: dropdown
+    id: scope
+    attributes:
+      label: 这属于哪块
+      options:
+        - 内核（resolver / controller / renderer）
+        - 数据模型（JSON 契约）
+        - 拾取器（builder）
+        - Store / 后端接入
+        - 文档 / 示例
+        - 其它
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认
+      options:
+        - label: 我搜过现有 Issue，没有重复
+          required: true
+        - label: 我知道这不是 checklist / 问卷 / 公告横幅 / A/B 实验类的需求（这些不在范围内）
+          required: true

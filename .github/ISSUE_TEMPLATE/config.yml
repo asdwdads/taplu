@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全漏洞（私密）
+    url: https://github.com/OWNER/taplu/security/advisories/new
+    about: 请不要在公开 Issue 里贴漏洞细节
+  - name: 先读契约
+    url: https://github.com/OWNER/taplu/blob/main/docs/01-%E5%A5%91%E7%BA%A6-%E6%95%B0%E6%8D%AE%E6%A8%A1%E5%9E%8B%E4%B8%8EAPI.md
+    about: 提需求前先看数据模型与 API 是否已覆盖

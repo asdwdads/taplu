@@ -1,0 +1,583 @@
+# 契约：数据模型与 API（v0.1 草案）
+
+> 这是本项目的**契约文档**。代码照着它填，不照着代码改它。
+> 项目定名 **TapLu**（中文「踏路」）：npm 包名 `taplu` + `@taplu/*`，浏览器全局变量 `TapLu`，仓库目录 `taplu/`。
+> 本文档一句话定位：**一个包 + 一份 JSON，就能在任何网页上跑交互式引导；不装浏览器扩展、不部署后端、`<script>` 直用和 npm 导入同时成立。**
+
+---
+
+## 1. 边界：做什么，不做什么
+
+### 做
+
+- 内核：播放、步骤编排、目标解析（含自愈降级）、跨页续播、进度记录、错误兜底。
+- Builder：在页面里点选元素生成步骤、配文案/图片/风格、实时预览、导入导出 JSON。
+- 适配器：存储（localStorage / 内存 / REST）、渲染（driver.js）、路由（宿主路由钩子）。
+- 双形态产物：ESM / CJS / IIFE。
+
+### 不做（第一版）
+
+- 不做账号体系、不做后台管理界面、不做「平台」。
+- 不做 checklist / survey / banner / resource center（Usertour 那些）。若以后要，另起包，内核不掺。
+- 不做 A/B、不做漏斗分析。只记「哪步看过、哪步卡住、哪步被跳过」。
+- **包装策略：只做薄包装**（框架无关内核，主人 2026-11-30 定）。Vue/React 适配层不进第一版；但事件 API 必须按“能一行转 `ref`”的形状设计——回调带完整 `GuideState` 快照，不暴露内核内部对象（见 5.3）。
+
+### 刻意的取舍
+
+| 取舍 | 理由 |
+|---|---|
+| 引导内容用 JSON，不用代码生成 | JSON 可存、可 diff、可给运营改、可被 AI 生成 |
+| 内核不解析 URL 判断“当前在哪个页面” | 宿主路由千奇百怪（history / hash / 小程序 web-view），由宿主注入 `router` 钩子 |
+| 目标解析放内核，不放渲染层 | 换渲染器不该改变“找到哪个元素”的语义 |
+| 未命中默认跳过而不是卡死 | 引导不能把用户锁死在页面里 |
+
+---
+
+## 2. 名词
+
+| 词 | 含义 |
+|---|---|
+| **flow** | 一条引导线，例如「发布查询（普通）」。有 key、有步骤列表、有启动条件 |
+| **step** | flow 里的一步：指向某个元素（或不指向）、显示一段说明、决定怎么进入下一步 |
+| **target** | 步骤要指向的页面元素，用**候选选择器数组**表达（不是单条选择器，这是自愈的基础） |
+| **advance** | 进入下一步的方式：点按钮 / 自动 / 等用户真操作（事件） |
+| **store** | 存取 flow 和进度的适配器。内核不关心数据存在哪 |
+| **renderer** | 负责画出来的适配器。默认实现基于 driver.js |
+| **controller** | 全局单例，管生命周期、跨页、进度。框架无关 |
+
+---
+
+## 3. 数据模型
+
+### 3.1 GuideFlow
+
+```ts
+interface GuideFlow {
+  schemaVersion: 1
+  key: string                 // 全局唯一，建议 kebab-case：publish-normal
+  version: number             // 内容版本号，用于判断进度是否失效
+  name: string                // 「发布查询（普通）」
+  description?: string
+  start: GuideStart
+  theme?: Partial<GuideTheme> // 不填用默认主题
+  steps: GuideStep[]          // 至少 1 步
+  next?: GuideLink            // 跨页串联（见 3.5）
+  meta?: Record<string, unknown>  // 宿主自定义，内核原样保留
+}
+```
+
+### 3.2 GuideStart
+
+```ts
+interface GuideStart {
+  route?: string                    // 只在这个路由下才可能启动，如 /next/create
+  trigger: 'manual' | 'first-visit' | 'element' | 'event'
+  element?: GuideTarget             // trigger=element 时：元素出现即启动
+  event?: string                    // trigger=event 时：宿主 dispatch 的事件名
+  once?: boolean                    // 默认 true：同一用户只自动弹一次
+  delayMs?: number                  // 默认 0
+  waitSeconds?: number              // 元素出现后延迟，Usertour 那种“先让人看一眼”
+}
+```
+
+### 3.3 GuideStep
+
+```ts
+interface GuideStep {
+  id: string
+  // 指向元素。null/缺省 = 居中弹窗（无锚点，比如欢迎页）
+  target?: GuideTarget | null
+  placement?: 'top' | 'bottom' | 'left' | 'right' | 'center' | 'auto'  // 默认 auto
+  content: GuideContent
+  highlight?: GuideHighlight
+  advance?: GuideAdvance
+  allow?: GuideAllow
+  // 这一步属于哪个路由。跨页时用它判断“该不该在这里显示”
+  route?: GuideRouteMatch
+  // 元素找不到时的行为
+  onMiss?: 'skip' | 'center' | 'abort'   // 默认 skip
+  // 宿主自定义字段，内核原样带回事件里
+  meta?: Record<string, unknown>
+}
+```
+
+### 3.4 GuideTarget（自愈的核心）
+
+```ts
+interface GuideTarget {
+  // 候选选择器，按优先级从「最稳」到「最脆」排列。内核逐级尝试。
+  candidates: GuideSelector[]
+  // 命中后做一次内容校验，防止选到同名但不对的元素
+  expect?: {
+    tag?: string          // 'button'
+    textIncludes?: string // '下一步'
+  }
+  // 期望命中数量。默认 {min:1,max:1}
+  match?: { min: number; max: number }
+  // 采集时的快照，仅用于上报与人工排查，不参与匹配
+  snapshot?: {
+    tag?: string
+    text?: string
+    rect?: { w: number; h: number }
+    collectedAt?: string
+  }
+}
+
+interface GuideSelector {
+  kind: 'attr' | 'id' | 'name' | 'text' | 'path' | 'css'
+  expr: string           // attr: 'data-guide="publish-btn"' 的完整属性选择器 / path: CSS 结构路径
+  scope?: string         // 可选：在其内部查找，如 '.set-rail'
+  weight?: number        // 可选覆盖默认优先级
+}
+```
+
+**优先级默认顺序**（builder 生成时按这个排，开发者手写也建议按这个）：
+
+```
+data-guide / data-tour 属性  →  id  →  name  →  文本指纹  →  结构路径
+   (最稳)                                            (最脆，兜底)
+```
+
+**为什么不是一条选择器**：结构路径只描述“元素今天在哪”，一次改版就断。候选链让它在断的时候自动降级，并且**把降级这件事上报出去**，让作者知道该补一个 `data-guide` 了。
+
+### 3.5 跨页：GuideLink
+
+一步之内不跨页。跨页靠 flow 之间串联：
+
+```ts
+interface GuideLink {
+  flowKey: string          // 下一页接着播哪条
+  route?: string           // 期望到达的路由，到达后才续播
+  carryState?: boolean     // 默认 true：把 stepIndex 之外的状态（如“已完成第 X 步”）带过去
+}
+```
+
+跨页续播规则：
+
+1. 当前 flow 最后一步完成后，往 `sessionStorage` 写 `{flowKey: next, route, savedAt}`。
+2. 宿主路由变化 → controller 检查 sessionStorage 是否有待续播 flow，且 `route` 匹配（`router.getRoute()` 前缀匹配）→ 自动 start。
+3. 续播窗口 30 分钟，超时丢弃（避免用户第二天打开突然弹引导）。
+4. 宿主主动 `guide.start(key)` 时，优先级高于续播。
+
+### 3.6 GuideContent
+
+```ts
+interface GuideContent {
+  title?: string
+  body?: string                 // 纯文本或 markdown 子集：段落 / 加粗 / 斜体 / 行内码 / 链接 / 有序无序列表
+  blocks?: GuideBlock[]         // 更自由的结构（可选，与 body 二选一或叠加）
+}
+
+type GuideBlock =
+  | { type: 'text'; markdown: string }
+  | { type: 'image'; src: string; alt?: string; width?: number | string; link?: { url: string; newTab?: boolean } }
+  | { type: 'video'; src: string; poster?: string }
+  | { type: 'html'; html: string }   // 逃生舱，默认关闭，需 createGuide({ allowHtml: true })
+```
+
+### 3.7 GuideHighlight
+
+```ts
+interface GuideHighlight {
+  mask?: boolean        // 默认 true：遮罩其余区域
+  padding?: number      // 默认 8，高亮框相对元素外扩
+  radius?: number       // 默认 8
+  maskColor?: string    // 默认 'rgba(0,0,0,.55)'
+  scrollIntoView?: boolean // 默认 true
+  pulse?: boolean       // 默认 false，呼吸光圈
+}
+```
+
+### 3.8 GuideAdvance
+
+```ts
+interface GuideAdvance {
+  mode: 'click' | 'action' | 'auto'
+  // mode=action：等用户在目标上的真实操作，检测到才前进
+  action?: {
+    event: 'click' | 'input' | 'change' | 'navigate'
+    target?: GuideTarget        // 不填 = 当前 step 的 target
+    timeoutMs?: number          // 默认 20000
+    onTimeout: 'skip' | 'abort' | 'hint'   // 默认 hint：显示“跳过这一步”
+  }
+  autoDelayMs?: number          // mode=auto
+}
+```
+
+### 3.9 GuideAllow
+
+```ts
+interface GuideAllow {
+  skip?: boolean                              // 默认 true，显示“跳过引导”
+  previous?: boolean                          // 默认 true，显示“上一步”
+  clickOutside?: 'ignore' | 'skip' | 'block'  // 点遮罩：忽略 / 跳过本步 / 完全挡住（默认 block）
+  close?: boolean                             // 默认 true，右上角 ×
+  keyboard?: boolean                          // 默认 true：←/→/Esc
+}
+```
+
+> `clickOutside: 'block'` + `close:false` + `skip:false` = 「只能点下一步走完」，客户演示最常用。
+
+### 3.10 GuideRouteMatch
+
+```ts
+interface GuideRouteMatch {
+  path: string                 // '/next/settings'
+  match?: 'exact' | 'prefix'   // 默认 prefix
+}
+```
+
+### 3.11 GuideTheme
+
+```ts
+interface GuideTheme {
+  overlayColor: string
+  overlayOpacity: number
+  stagePadding: number
+  stageRadius: number
+  popover: {
+    width: number
+    bg: string
+    color: string
+    radius: number
+    shadow: string
+    fontFamily?: string
+  }
+  buttons: {
+    primaryBg: string
+    primaryColor: string
+    ghostColor: string
+    radius: number
+  }
+  arrow: boolean
+}
+```
+
+### 3.12 GuideProgress
+
+```ts
+interface GuideProgress {
+  flowKey: string
+  flowVersion: number
+  stepIndex: number
+  status: 'started' | 'done' | 'skipped' | 'aborted'
+  updatedAt: number
+  // 只有 status='done' 且 once=true 才算“再也不弹”
+}
+```
+
+### 3.13 一份完整 JSON
+
+```json
+{
+  "schemaVersion": 1,
+  "key": "publish-normal",
+  "version": 1,
+  "name": "发布查询（普通）",
+  "start": { "route": "/next/create", "trigger": "first-visit", "once": true },
+  "steps": [
+    {
+      "id": "welcome",
+      "target": null,
+      "placement": "center",
+      "content": {
+        "title": "跟着走一遍，三分钟发一个查询",
+        "body": "先上传一份表格，再设置家长要填什么。中途会自动存草稿，随时可以离开。"
+      },
+      "allow": { "previous": false }
+    },
+    {
+      "id": "drop",
+      "target": {
+        "candidates": [
+          { "kind": "attr", "expr": "[data-guide=\"wz-drop\"]" },
+          { "kind": "id", "expr": "#wz-drop" },
+          { "kind": "path", "expr": ".wz-upload .wz-drop" }
+        ],
+        "expect": { "tag": "div", "textIncludes": "点击或拖拽" },
+        "snapshot": { "tag": "div", "text": "点击或拖拽 Excel 到这里", "rect": { "w": 640, "h": 180 } }
+      },
+      "placement": "bottom",
+      "content": {
+        "title": "这里上传表格",
+        "body": "支持 .xls / .xlsx / .csv，单文件不超过 10MB。第一行当表头，最多 2 万行。",
+        "blocks": [{ "type": "image", "src": "/static/guide/upload-tip.png", "width": 320 }]
+      },
+      "allow": { "clickOutside": "block" }
+    },
+    {
+      "id": "next",
+      "target": {
+        "candidates": [
+          { "kind": "attr", "expr": "[data-guide=\"wz-next\"]" },
+          { "kind": "id", "expr": "#wz-next" }
+        ],
+        "expect": { "tag": "button", "textIncludes": "下一步" }
+      },
+      "content": { "title": "点这里进入设置", "body": "下一步是设置家长要填什么。" },
+      "advance": { "mode": "action", "action": { "event": "click", "timeoutMs": 20000, "onTimeout": "hint" } }
+    }
+  ],
+  "next": { "flowKey": "publish-settings", "route": "/next/settings" }
+}
+```
+
+---
+
+## 4. Store 适配器契约
+
+```ts
+interface GuideStore {
+  loadFlow(key: string): Promise<GuideFlow | null>
+  listFlows(filter?: { route?: string }): Promise<GuideFlowSummary[]>
+  getProgress(flowKey: string): Promise<GuideProgress | null>
+  saveProgress(progress: GuideProgress): Promise<void>
+  // 选择器未命中的上报（可选实现；不实现就只走 onMiss 回调）
+  reportMiss?(miss: GuideMissReport): Promise<void>
+}
+
+interface GuideFlowSummary {
+  key: string
+  name: string
+  version: number
+  route?: string
+}
+
+interface GuideMissReport {
+  flowKey: string
+  flowVersion: number
+  stepId: string
+  route: string
+  triedSelectors: string[]      // 全部没命中的候选
+  hitLevel?: 'attr' | 'id' | 'name' | 'text' | 'path' | 'css'  // 命中时用了第几级
+  snapshot?: GuideTarget['snapshot']
+  at: number
+}
+```
+
+内置实现：
+
+| 实现 | 包 | 说明 |
+|---|---|---|
+| `memoryStore` | core | 默认。不持久化，测试和 demo 用 |
+| `localStore` | `store-local` | localStorage；flow 从 `/flows/*.json` 静态文件读，进度存本地 |
+| `httpStore` | `store-http` | 通用 REST：`GET {base}/flows?route=`、`GET {base}/flows/{key}`、`GET/POST {base}/progress`、`POST {base}/miss`。路径与字段映射可配 |
+
+---
+
+## 5. 运行时 API
+
+### 5.1 createGuide
+
+```ts
+const guide = createGuide({
+  store?: GuideStore,             // 默认 memoryStore()
+  renderer?: GuideRenderer,       // 默认 driverRenderer()
+  router?: GuideRouter,           // 推荐提供，否则跨页续播不可用
+  theme?: Partial<GuideTheme>,    // 全局主题，flow.theme 覆盖它
+  allowHtml?: boolean,            // 默认 false
+  debug?: boolean,                // 默认 false，打印解析过程
+  continueOnMiss?: boolean,       // 默认 true，未命中跳过该步
+  onMiss?: (report: GuideMissReport) => void,
+  onError?: (err: Error, ctx: { phase: string; stepId?: string }) => void,
+})
+
+interface GuideRouter {
+  getRoute(): string
+  onChange(cb: () => void): () => void   // 返回取消订阅函数
+}
+```
+
+### 5.2 控制
+
+```ts
+guide.start(key: string): Promise<void>
+guide.startFlow(flow: GuideFlow): Promise<void>   // 直接给 JSON，不经 store
+guide.next(): Promise<void>
+guide.prev(): Promise<void>
+guide.skip(reason?: string): Promise<void>
+guide.stop(reason?: 'done' | 'skipped' | 'aborted' | 'error'): Promise<void>
+guide.destroy(): Promise<void>      // 摘掉遮罩、监听、DOM
+guide.state: GuideState             // 只读快照
+guide.getProgress(key: string): Promise<GuideProgress | null>
+guide.resetProgress(key: string): Promise<void>   // “再看一遍”
+```
+
+### 5.3 状态与事件
+
+```ts
+interface GuideState {
+  active: boolean
+  flowKey: string | null
+  stepIndex: number
+  total: number
+  step: GuideStep | null
+  canPrev: boolean
+  canNext: boolean
+}
+
+guide.on('change', (state: GuideState) => void)      // 每次状态变化
+guide.on('step',   (state: GuideState) => void)      // 进入某步
+guide.on('miss',   (report: GuideMissReport) => void)
+guide.on('end',    (result: { flowKey: string; reason: string }) => void)
+guide.on('error',  (err: Error, ctx: object) => void)
+guide.off(event, handler)
+```
+
+> 事件回调必须带**完整状态快照**，不暴露内核内部对象。这是以后写 `useGuide` 时能一行转成 `ref` 的前提。
+
+### 5.4 双形态
+
+```html
+<!-- IIFE：全局 TapLu -->
+<script src="https://unpkg.com/taplu/dist/taplu.iife.js"></script>
+<script>
+  TapLu.createGuide({ store: TapLu.localStore() }).start('publish-normal')
+</script>
+```
+
+```js
+// ESM
+import { createGuide, localStore, driverRenderer } from 'taplu'
+// CJS
+const { createGuide } = require('taplu')
+```
+
+---
+
+## 6. Renderer 适配器契约
+
+渲染层被关在这个接口后面，将来要换掉 driver.js 不影响上层。
+
+```ts
+interface GuideRenderer {
+  mount(host: HTMLElement): void
+  // element 已由内核解析好；null 表示居中弹窗
+  show(step: ResolvedStep, ctx: ShowContext): Promise<void>
+  hide(): Promise<void>
+  destroy(): void
+}
+
+interface ResolvedStep {
+  step: GuideStep
+  element: HTMLElement | null
+  hitLevel: GuideSelector['kind'] | null   // 该步用了第几级选择器命中
+}
+
+interface ShowContext {
+  index: number       // 0-based
+  total: number
+  canPrev: boolean
+  canNext: boolean
+  theme: GuideTheme
+  onNext(): void
+  onPrev(): void
+  onSkip(): void
+  onClose(): void
+}
+```
+
+默认实现 `driverRenderer` 用 driver.js 承载：`highlight()` 画遮罩挖洞、`popover` 注入我们的内容结构、`allowClose`/`showButtons`/`disableActiveInteraction` 映射 `allow` 字段。**必须**：把 driver.js 的 `onHighlightStarted` 等钩子里抛的异常吞掉，只 `console.warn`。
+
+---
+
+## 7. 目标解析与自愈
+
+算法（每步执行一次）：
+
+```
+for sel of target.candidates:
+  nodes = safeQuery(sel)                      # 异常 -> 记为未命中
+  nodes = nodes.filter(n => matchesExpect(n, target.expect))
+  if target.match.min <= nodes.length <= target.match.max:
+     if 只有 1 个 or 取第一个可见的:
+        return { element, hitLevel: sel.kind }
+# 全部落空
+onMiss(report)                                # 含 triedSelectors
+if step.onMiss == 'center'  -> 居中弹这一步
+if step.onMiss == 'abort'   -> 结束整条 flow
+else                        -> 跳过这一步（continueOnMiss）
+```
+
+约束：
+
+- `safeQuery` 必须 try/catch，非法选择器不能抛到宿主。
+- 元素必须可见（`getBoundingClientRect` 有面积且未 `display:none`/`visibility:hidden`）。
+- 元素可能在 iframe 内：同源 iframe 要把 `document` 换成 iframe 的 document 再查（一等公民，写进内核）。
+- 元素可能在弹窗里且尚未打开：支持 `waitForElement`（`advance` 之前最多等 N 秒）。
+- 命中后若用了非第一级选择器，**也上报**（`hitLevel`），这是“该补 data-guide 了”的信号。
+
+---
+
+## 8. 错误与降级原则
+
+1. **绝不阻断宿主页面**：所有内部异常 `try/catch` + `console.warn`，通过 `onError` 抛给宿主，页面照常可用。
+2. **绝不锁死用户**：任何“必须操作”的超时后必须给出出路（`hint` / `skip` / `abort`）。
+3. **数据坏了不白屏**：JSON 校验失败（zod/schema）→ 报错并放弃该 flow，不影响其他 flow。
+4. **单页多 flow 冲突**：同一时刻只允许一条 flow 播放；新 flow 进队，等当前结束。
+5. **一次性标记**：只有 `status='done'` 才写“不再自动弹”；`skipped` 也写（默认），但 `resetProgress` 能清掉。
+
+---
+
+## 9. 目录结构与产物
+
+```
+taplu/
+├─ packages/
+│  ├─ core/                     # taplu
+│  │   ├─ src/index.ts
+│  │   ├─ src/controller.ts     # 全局单例、跨页、队列
+│  │   ├─ src/engine.ts         # 播放循环、advance 判定
+│  │   ├─ src/resolve.ts        # 候选链 + 自愈 + 上报
+│  │   ├─ src/renderer/driver.ts
+│  │   ├─ src/store/memory.ts
+│  │   └─ src/schema/           # 类型 + 校验
+│  ├─ builder/                  # @taplu/builder（点选元素、步骤面板）
+│  ├─ store-local/              # @taplu/store-local
+│  ├─ store-http/               # @taplu/store-http
+│  └─ vue/                      # （预留，不进第一版）@taplu/vue：useGuide 薄转发
+├─ apps/
+│  ├─ playground/               # 原生 HTML，验 IIFE 与新步骤
+│  └─ demo-vue/                 # Vue 3 示例
+└─ docs/                        # 文档站 + 本契约
+```
+
+core 的构建产物：
+
+| 文件 | 用途 |
+|---|---|
+| `dist/index.mjs` | ESM，给 bundler |
+| `dist/index.cjs` | CJS，给 Node/老工具链 |
+| `dist/taplu.iife.js` | `<script>` 直用，全局 `TapLu` |
+| `dist/index.d.ts` | 类型 |
+
+---
+
+## 10. 版本与兼容
+
+- 包版本：semver。
+- JSON 里 `schemaVersion` 单独走整数，`1` 之后只做加字段不做改字段；改语义必须升到 `2` 并提供迁移函数 `migrate(json)`。
+- `flow.version` 与进度绑定：`flow.version` 变大时，旧进度（`stepIndex` 越界）视为失效，从第 0 步重来。
+
+---
+
+## 11. 待拍板（需要主人定）
+
+1. **是否现在就做 builder，还是先手写 JSON 验证内核？** 建议：先内核 + 手写 JSON，跑通一条线，再上 builder。
+2. **主题系统做到什么程度？** 只做「一组变量」够用，还是像竞品那样支持多主题切换 + 自定义 CSS 注入？建议第一版只做变量 + 一个自定义 CSS 逃生舱。
+3. **`html` block 默认关闭**是否合适？（有 XSS 风险，但客户常要放视频/图表）
+4. **许可证**：内核 Apache-2.0（推荐，带专利授权）；builder 同许可还是保留商业化空间？
+
+---
+
+## 12. 决策记录
+
+| 日期 | 决策 | 理由 |
+|---|---|---|
+| 11-30 | 渲染层用 driver.js（MIT、零依赖、ESM/CJS/IIFE 三种产物现成），藏在 `GuideRenderer` 接口后 | 遮罩挖洞/定位/滚动是最难调的部分；接口隔开，将来换自研不动上层。**intro.js / shepherd.js 是 AGPL-3.0，一律不引入** |
+| 11-30 | 目标用**候选链**而非单条选择器，命中后上报 `hitLevel` | 结构选择器一次改版就断；竞品把责任推给开发者手写 `data-tour`，我们把它变成可观测数据 |
+| 11-30 | 内核不含“当前页面”概念，路由由宿主注入 `router` 钩子 | 宿主可能是 history / hash / 小程序 web-view，内核猜不准 |
+| 11-30 | 跨页用 flow 串联 + sessionStorage（30 分钟窗口），一步之内不跨页 | 模型简单、可读、可单独测试；避免“一条 flow 跨 N 个页面”带来的状态地狱 |
+| 11-30 | 包装只做**薄包装**（框架无关），不做 `useGuide` | 维护面最小、换框架不重做；事件回调带完整状态快照，以后加包装只需薄转发（约 1 人日/框架） |
+| 11-30 | 定位为**开源项目**（Apache-2.0 内核） | 主人要一个拿得出手的作品；也避免被收费平台卡脖子 |
+| 11-30 | 不做 open-core 的“目录歧视”授权 | Usertour 那种 `ee`/`enterprise` 目录另有许可的做法，会让自托管客户不敢用 |

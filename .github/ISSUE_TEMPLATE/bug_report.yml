@@ -1,0 +1,63 @@
+name: 🐛 Bug 反馈
+description: 引导不出现、位置错、卡住不动、报错
+title: "[bug] "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。贴代码前请先**去掉真实的姓名、手机号、成绩等数据**。
+
+  - type: input
+    id: version
+    attributes:
+      label: TapLu 版本
+      placeholder: 0.1.0
+    validations:
+      required: true
+
+  - type: input
+    id: env
+    attributes:
+      label: 运行环境
+      description: 浏览器版本、是否在 iframe / 小程序 web-view 里、宿主框架
+      placeholder: Edge 131 / 普通页面 / 原生 HTML
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开 /next/create
+        2. 点「开始引导」
+        3. 第二步的气泡跑到屏幕外了
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望 vs 实际
+    validations:
+      required: true
+
+  - type: textarea
+    id: flow
+    attributes:
+      label: 引导 JSON（只留出问题的那一步即可）
+      render: json
+
+  - type: textarea
+    id: console
+    attributes:
+      label: 控制台输出
+      description: TapLu 内部异常以 `[taplu]` 开头，方便 grep
+      render: shell
+
+  - type: textarea
+    id: dom
+    attributes:
+      label: 目标元素的外层 HTML
+      render: html

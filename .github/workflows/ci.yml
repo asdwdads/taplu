@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # 代码还没落地时（没有 package.json）这个 job 直接跳过，避免一条常红的 CI
+    if: hashFiles('package.json') != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
+      # 双形态是硬承诺：iife 产物必须存在且能被 <script> 加载
+      - name: 校验 IIFE 产物
+        run: |
+          test -f packages/core/dist/taplu.iife.js || (echo "缺少 taplu.iife.js" && exit 1)
+          node -e "const fs=require('fs');const s=fs.readFileSync('packages/core/dist/taplu.iife.js','utf8');if(!/TapLu/.test(s)){console.error('IIFE 里没有挂全局 TapLu');process.exit(1)}"
+
+      - name: E2E
+        run: |
+          pnpm exec playwright install --with-deps msedge || pnpm exec playwright install --with-deps chromium
+          pnpm test:e2e
