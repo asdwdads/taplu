@@ -1,5 +1,8 @@
 import './theme.css'
 
+import { createGuide } from './controller'
+import { driverRenderer } from './renderer/driver'
+
 declare const __TAPLU_VERSION__: string
 
 /** 包名标识，同时是 IIFE 产物的浏览器全局变量名。 */
@@ -17,3 +20,27 @@ export interface TapLuInfo {
 export function info(): TapLuInfo {
   return { name: NAME, version }
 }
+
+/* 运行时三件套：状态机 / 渲染层 / 存储 */
+export { createGuide } from './controller'
+export type { GuideInstance } from './controller'
+export { driverRenderer } from './renderer/driver'
+export type { DriverRendererOptions } from './renderer/driver'
+export { createMemoryStore } from './store/memory'
+export type { MemoryStore, MemoryStoreOptions } from './store/memory'
+
+/* 自愈解析：想自己写渲染层或做断链诊断的人会直接用这些 */
+export { resolveTarget, waitForTarget, matchesExpect, isVisible } from './resolver'
+export type { ResolveOptions, ResolveResult, WaitOptions } from './resolver'
+
+export type * from './types'
+
+/** 默认实例工厂的简写，等价于 `createGuide({ renderer: driverRenderer() })` */
+export function createFromRenderer(
+  options: Parameters<typeof createGuide>[0] = {},
+): ReturnType<typeof createGuide> {
+  return createGuide({ ...options, renderer: options.renderer ?? driverRenderer() })
+}
+
+export { createMemoryStore as memoryStore } from './store/memory'
+export { driverRenderer as renderer } from './renderer/driver'

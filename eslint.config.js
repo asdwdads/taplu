@@ -29,11 +29,20 @@ export default tseslint.config(
     },
   },
   {
-    files: ['scripts/**/*.mjs', '**/*.config.{js,ts,mjs}', 'apps/**/*.js'],
+    files: ['scripts/**/*.mjs', '**/*.config.{js,ts,mjs}'],
     languageOptions: {
       globals: { ...globals.node },
       ecmaVersion: 'latest',
       sourceType: 'module',
+    },
+  },
+  {
+    // 验收台是浏览器里跑的裸脚本（走 <script>，不是模块），要给它浏览器全局
+    files: ['apps/**/*.js'],
+    languageOptions: {
+      globals: { ...globals.browser },
+      ecmaVersion: 'latest',
+      sourceType: 'script',
     },
   },
 )

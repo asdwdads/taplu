@@ -1,0 +1,72 @@
+/*
+ * TapLu 渲染层自己的样式。
+ * 遮罩、气泡、箭头的样式归 driver.js（driver.css 已被打进 taplu.css）；
+ * 这里只放「driver.js 不认识」的东西：我们插进气泡的内容块。
+ */
+
+.taplu-blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0 4px;
+}
+
+.taplu-block {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: inherit;
+}
+
+.taplu-block-image,
+.taplu-block-video {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.taplu-block-text {
+  opacity: 0.85;
+}
+
+.taplu-block-html :first-child {
+  margin-top: 0;
+}
+
+.taplu-block-html :last-child {
+  margin-bottom: 0;
+}
+
+/* 用 CSS 变量换肤：宿主只要覆盖这几个变量就能对上自己的品牌色 */
+.driver-popover.taplu-popover,
+.driver-popover {
+  font-family: var(--taplu-font-family, system-ui, -apple-system, 'Segoe UI', 'Noto Sans SC', sans-serif);
+}
+
+.driver-popover .driver-popover-title,
+.driver-popover .driver-popover-description {
+  color: var(--taplu-text, #0f172a);
+}
+
+.driver-popover .driver-popover-next-btn {
+  background: var(--taplu-primary, #2563eb);
+  border: 1px solid var(--taplu-primary, #2563eb);
+  color: var(--taplu-primary-contrast, #ffffff);
+  text-shadow: none;
+}
+
+.driver-popover .driver-popover-next-btn:hover {
+  filter: brightness(1.06);
+}
+
+.driver-popover .driver-popover-prev-btn {
+  color: var(--taplu-text, #0f172a);
+  border: 1px solid rgba(15, 23, 42, 0.16);
+}
+
+.driver-popover .driver-popover-progress-text {
+  color: rgba(15, 23, 42, 0.55);
+  font-variant-numeric: tabular-nums;
+}

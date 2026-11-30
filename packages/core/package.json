@@ -5,7 +5,9 @@
   "author": "沁航",
   "license": "Apache-2.0",
   "type": "module",
-  "sideEffects": ["*.css"],
+  "sideEffects": [
+    "*.css"
+  ],
   "main": "./dist/taplu.cjs",
   "module": "./dist/taplu.mjs",
   "types": "./dist/index.d.ts",
@@ -33,6 +35,9 @@
     "user-onboarding"
   ],
   "scripts": {
-    "build": "vite build && tsc -p tsconfig.json --emitDeclarationOnly --outDir dist"
+    "build": "vite build && tsc -p tsconfig.build.json --emitDeclarationOnly --outDir dist"
+  },
+  "dependencies": {
+    "driver.js": "^1.14.0"
   }
 }

@@ -3,9 +3,9 @@
  * 双形态是硬承诺，这个脚本就是那句承诺的验尸官。
  *
  * 只检查三件事，但每件都必须真过：
- *   1. 三种格式的产物都在，且不是空壳
+ *   1. 四种产物都在，且不是空壳
  *   2. IIFE 产物在纯净上下文里能执行，并且真的挂了全局 TapLu
- *   3. 产物里没有 import / require —— 说明「零运行时依赖」不是嘴上说的
+ *   3. 产物里没有 import / require —— 依赖只有 driver.js，且已被打进产物
  */
 import { readFileSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -48,13 +48,14 @@ if (iife) {
     const g = sandbox.TapLu || sandbox.window?.TapLu
     if (!g) failures.push('IIFE 执行后没有挂上全局 TapLu')
     else if (typeof g.version !== 'string' || !g.version) failures.push('全局 TapLu.version 不是非空字符串')
+    else if (typeof g.createGuide !== 'function') failures.push('全局 TapLu.createGuide 不是一个函数')
     else oks.push(`全局 TapLu 可用 · version=${g.version}`)
   } catch (e) {
     failures.push(`IIFE 在纯净上下文执行失败：${e.message}`)
   }
 
   if (/\bimport\s*[({'"]/.test(iife) || /\brequire\s*\(/.test(iife)) {
-    failures.push('IIFE 产物里出现 import/require —— 零依赖已被破坏')
+    failures.push('IIFE 产物里出现 import/require —— 所有依赖必须打进来')
   }
 }
 
@@ -66,10 +67,14 @@ for (const file of ['taplu.mjs', 'taplu.cjs']) {
   } catch {
     continue
   }
-  if (file === 'taplu.mjs' && /from\s*["'][^"']+["']/.test(code)) {
+  if (file === 'taplu.mjs' && /(^|\n)\s*import\s+[^'"]*from\s*['"]/.test(code)) {
     failures.push('ESM 产物里还有 import 语句，说明有依赖没被打进来')
   }
 }
+
+// 声明文件不该把测试文件也发出去（types 是给别人看的契约，不是内部测试）
+const hasTestTypes = sizeOf('resolver.test.d.ts') >= 0
+if (hasTestTypes) failures.push('dist 里混进了 *.test.d.ts，检查 packages/core/tsconfig.build.json 的 exclude')
 
 console.log('\nTapLu 产物校验')
 console.log('─'.repeat(50))
@@ -81,4 +86,4 @@ if (failures.length) {
   console.error(`\n${failures.length} 项未通过。`)
   process.exit(1)
 }
-console.log('\n全部通过：ESM / CJS / IIFE 三形态可用，零运行时依赖。')
+console.log('\n全部通过：ESM / CJS / IIFE 三形态可用，依赖已全部打进产物。')
