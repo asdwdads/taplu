@@ -30,6 +30,8 @@ export { createMemoryStore } from './store/memory'
 export type { MemoryStore, MemoryStoreOptions } from './store/memory'
 export { createSessionStore } from './store/session'
 export type { SessionStore, SessionStoreOptions, StorageLike } from './store/session'
+export { createLocalStore } from './store/local'
+export type { LocalStore, LocalStoreOptions } from './store/local'
 export { createHttpStore } from './store/http'
 export type { HttpStore, HttpStoreOptions } from './store/http'
 

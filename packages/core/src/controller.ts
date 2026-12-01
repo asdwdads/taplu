@@ -33,6 +33,12 @@ export interface GuideInstance {
    * 不传 key：先看有没有跨页续播的便签（匹配当前路由就接着放），再退回上一次的 flow。
    */
   start(flowKey?: string): Promise<boolean>
+  /**
+   * 只在「这台设备还没看过」时启动。
+   * 用 localStore 这类持久化 store 时，它就是「首次进来才教一遍」的唯一入口；
+   * 已经看过（done / skipped）就返回 false，一个像素都不画。
+   */
+  startOnce(flowKey?: string): Promise<boolean>
   /** 只做续播：有便签且路由匹配才启动，否则返回 false 且什么都不画 */
   resume(): Promise<boolean>
   /** 看一眼便签（不消费），调试与「继续上次引导」按钮用 */
@@ -302,6 +308,26 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
     log(`留了续播便签：${link.flowKey}（等到 ${link.route} 再放）`)
   }
 
+  /**
+   * 这台设备是不是已经看过这条引导。
+   *
+   * 只有 done / skipped 算「看过」：中途关掉页面（started）下次还该接着教；
+   * 用户自己点跳过（skipped）就不再打扰他——那是明确的「我知道了」。
+   * flow.start.once === false 表示作者要求每次都放，这里直接返回 false。
+   */
+  async function hasSeen(key: string): Promise<boolean> {
+    try {
+      const loaded = await store.loadFlow(key)
+      if (loaded?.start?.once === false) return false
+      const progress = await store.getProgress(key)
+      return progress?.status === 'done' || progress?.status === 'skipped'
+    } catch (error) {
+      // 进度读失败不该拦住引导本身：当作没看过，继续放
+      fail(error)
+      return false
+    }
+  }
+
   async function loadAndBegin(key: string): Promise<boolean> {
     try {
       const loaded = await store.loadFlow(key)
@@ -523,6 +549,19 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
       if (!key) {
         if (await resume()) return true
         fail(new Error('start() 需要一个 flowKey（想接着上次，用 resume()）'))
+        return false
+      }
+      return loadAndBegin(key)
+    },
+
+    async startOnce(flowKey?: string): Promise<boolean> {
+      const key = flowKey ?? flow?.key
+      if (!key) {
+        fail(new Error('startOnce() 需要一个 flowKey'))
+        return false
+      }
+      if (await hasSeen(key)) {
+        log(`跳过 ${key}：这台设备已经看过（想重看，先 resetProgress('${key}')）`)
         return false
       }
       return loadAndBegin(key)
