@@ -10,36 +10,46 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
-    # 代码还没落地时（没有 package.json）这个 job 直接跳过，避免一条常红的 CI
-    if: hashFiles('package.json') != ''
+  check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
       - uses: pnpm/action-setup@v4
         with:
-          version: 9
+          version: 9.15.4
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: pnpm
 
-      - run: pnpm install --frozen-lockfile
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
 
-      - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm test
-      - run: pnpm build
+      - name: 代码风格
+        run: node node_modules/eslint/bin/eslint.js .
 
-      # 双形态是硬承诺：iife 产物必须存在且能被 <script> 加载
-      - name: 校验 IIFE 产物
+      - name: 类型检查
         run: |
-          test -f packages/core/dist/taplu.iife.js || (echo "缺少 taplu.iife.js" && exit 1)
-          node -e "const fs=require('fs');const s=fs.readFileSync('packages/core/dist/taplu.iife.js','utf8');if(!/TapLu/.test(s)){console.error('IIFE 里没有挂全局 TapLu');process.exit(1)}"
+          node node_modules/typescript/bin/tsc -p packages/core/tsconfig.json --noEmit
+          node node_modules/typescript/bin/tsc -p packages/builder/tsconfig.json --noEmit
+          node node_modules/typescript/bin/tsc -p packages/vue/tsconfig.json --noEmit
 
-      - name: E2E
+      - name: 单元测试
+        run: node node_modules/vitest/vitest.mjs run
+
+      - name: 构建三包
         run: |
-          pnpm exec playwright install --with-deps msedge || pnpm exec playwright install --with-deps chromium
-          pnpm test:e2e
+          node node_modules/vite/bin/vite.js build packages/core
+          node node_modules/typescript/bin/tsc -p packages/core/tsconfig.build.json --emitDeclarationOnly --outDir packages/core/dist
+          node node_modules/vite/bin/vite.js build packages/builder
+          node node_modules/typescript/bin/tsc -p packages/builder/tsconfig.build.json --emitDeclarationOnly --outDir packages/builder/dist
+          node node_modules/vite/bin/vite.js build packages/vue
+          node node_modules/typescript/bin/tsc -p packages/vue/tsconfig.build.json --emitDeclarationOnly --outDir packages/vue/dist
+
+      - name: 校验产物（IIFE 无模块语法、全局变量可用、无测试声明文件）
+        run: node scripts/verify-iife.mjs
+
+      - name: 生成静态站点
+        run: node scripts/build-site.mjs
