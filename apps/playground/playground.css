@@ -391,3 +391,30 @@ code {
   color: var(--pg-muted);
   font-size: 12px;
 }
+
+/* ── 拾取器面板 ─────────────────────────────────────────── */
+.pg-pick {
+  margin: 18px 0 0;
+  padding: 18px 20px 20px;
+  border: 1px solid var(--pg-line);
+  border-radius: 14px;
+  background: #fff;
+}
+.pg-pick-lead { margin: 4px 0 14px; color: var(--pg-muted); font-size: 13px; line-height: 1.7; }
+.pg-pick-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+.pg-pick-list { display: flex; flex-direction: column; gap: 8px; margin: 0 0 14px; padding: 0; list-style: none; }
+.pg-pick-item {
+  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+  padding: 9px 12px; border-radius: 10px; background: #f6f8fc;
+  font-size: 13px; color: var(--pg-ink);
+}
+.pg-pick-item b { color: var(--pg-brand); font-weight: 600; }
+.pg-pick-item code {
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #475569; background: #eef2f9; padding: 1px 6px; border-radius: 5px;
+}
+.pg-pick-json {
+  margin: 0; padding: 14px 16px; border-radius: 12px;
+  background: #0f172a; color: #cbd5e1; overflow: auto; max-height: 320px;
+  font: 12px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace;
+}

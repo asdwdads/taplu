@@ -19,7 +19,7 @@ TapLu 是一个**页面内交互式引导**的运行时：你把「先点这里�
 
 它不假装自己是平台：没有后台、没有数据库、不用注册账号、不用 Docker。配置从哪来由你决定——一起来的 `memoryStore(flow)`，或者你自己的接口 `httpStore('/api/guides')`。
 
-**当前状态：M2（跨页续播）已跑通。** 契约见 [docs/01-契约-数据模型与API.md](docs/01-契约-数据模型与API.md)，验收记录见 [docs/02-验收-M1内核.md](docs/02-验收-M1内核.md) 与 [docs/03-验收-M2跨页.md](docs/03-验收-M2跨页.md)。现在能做的：一份 JSON + 一个 `<script>`，在真实页面上高亮元素、弹解说、只在用户真点了目标才走下一步、元素改版时沿候选链降级；一条引导走完可以在**下一页接着放**（`sessionStorage` 便签，30 分钟窗口）。**页内拾取器（M3）还没写。** 0.1.0 之前请勿在生产环境依赖。
+**当前状态：M3（页内拾取器）已跑通。** 契约见 [docs/01-契约-数据模型与API.md](docs/01-契约-数据模型与API.md)，验收记录见 [docs/02-验收-M1内核.md](docs/02-验收-M1内核.md)、[docs/03-验收-M2跨页.md](docs/03-验收-M2跨页.md)、[docs/04-验收-M3拾取器.md](docs/04-验收-M3拾取器.md)。现在能做的：一份 JSON + 一个 `<script>`，在真实页面上高亮元素、弹解说、只在用户真点了目标才走下一步、元素改版时沿候选链降级；一条引导走完可以在**下一页接着放**（`sessionStorage` 便签，30 分钟窗口）；写教程时不用手写选择器，`pickElement()` 点一下元素就把候选链采回来。**可视化配置页（builder）还没写。** 0.1.0 之前请勿在生产环境依赖。
 
 ---
 
@@ -79,7 +79,7 @@ TapLu 想占的位置是这中间那一格：**库的部署成本，平台的能
 
 ---
 
-## 三分钟上手（目标形态）
+## 三分钟上手
 
 ### 方式一：HTML 里一行 `<script>`
 
@@ -90,10 +90,21 @@ TapLu 想占的位置是这中间那一格：**库的部署成本，平台的能
 <script src="https://unpkg.com/taplu/dist/taplu.iife.js"></script>
 
 <script>
-  TapLu.start({
-    store: TapLu.httpStore('/api/guides'),   // 或 memoryStore(flow)
-    router: TapLu.hashRouter(),              // 或 historyRouter()，或自己实现两行
+  var flow = { schemaVersion: 1, key: 'publish', version: 1, steps: [
+    { id: 'welcome', placement: 'center', content: { title: '先看三步', body: '上传 → 设置 → 发布' } },
+    { id: 'upload', target: { candidates: [
+        { kind: 'attr', expr: 'data-guide="upload"', weight: 100 },
+        { kind: 'id', expr: 'drop-zone', weight: 80 }
+      ] }, content: { title: '第一步：传名单', body: '第一行是表头' } }
+  ] }
+
+  var guide = TapLu.createGuide({
+    store: TapLu.createMemoryStore({ flows: [flow] }),
+    renderer: TapLu.driverRenderer(),
+    router: TapLu.createBrowserRouter()
   })
+
+  guide.start('publish')
 </script>
 ```
 
@@ -106,20 +117,37 @@ pnpm add taplu
 ```
 
 ```js
-import { createGuide, memoryStore, historyRouter } from 'taplu'
+import {
+  createGuide, driverRenderer, createMemoryStore, createBrowserRouter,
+} from 'taplu'
 
 const guide = createGuide({
-  store: memoryStore(flow),
-  router: historyRouter(),
+  store: createMemoryStore({ flows: [flow] }),
+  renderer: driverRenderer(),
+  router: createBrowserRouter(),
   theme: { primary: '#2563eb' },
 })
 
-guide.start()
-guide.on('step', ({ index, total, step }) => { /* 一行转成 ref 就行 */ })
-guide.on('end', () => { /* 只在这时才该写"已完成" */ })
+guide.start('publish')
+guide.on('step', ({ state, resolved }) => { /* 一行转成 ref 就行 */ })
+guide.on('end', ({ reason }) => { /* 只有 reason === 'done' 才该写"已完成" */ })
 ```
 
 **TapLu 只做薄包装，不绑框架。** 内核是纯 TS + DOM，零框架依赖；Vue/React 适配层（`useGuide`）是以后的事，目前只保证事件回调带完整快照（`{ index, total, step, canPrev, canNext }`），你在自己项目里三十行就能封出来，且**不会因为你把状态塞进组件而断掉跨页续播**——路由切换时该销毁的是监听，不是引导实例本身。
+
+### 写教程时：点元素，不用手写选择器
+
+```js
+// 在真实页面上点一下要讲的元素，候选链自动采回来并立刻回验
+const picked = await pickElement()          // 点不到（Esc）返回 null
+if (picked) {
+  const step = toStep(picked.element, { content: { title: '第一步：传名单' } })
+  steps.push(step)                          // step.target 里已经是 4~5 条候选
+}
+```
+
+按住 `Alt` 点选可以精确到最里层元素；不按则提升到最近的 `data-guide` 容器——
+因为作者标了 `data-guide`，就是想讲那整块。
 
 ---
 
@@ -136,7 +164,7 @@ guide.on('end', () => { /* 只在这时才该写"已完成" */ })
 | **选择器自愈**：候选链逐级降级，全落空时上报 miss 而不是炸掉页面 | 已实现 |
 | 进度记录：内存 store 记下完成/跳过到哪一步，miss 也能收 | 已实现 |
 | **跨页续播**：flow 之间用 `next` 串联，`sessionStorage` 便签 30 分钟窗口，`resume()` 一句接上 | 已实现 |
-| **元素点选器**：在页面里直接点元素生成步骤，不装浏览器扩展 | 契约已定（M3） |
+| **元素点选器**：在页面里直接点元素生成步骤，不装浏览器扩展 | 已实现 |
 | 同源 iframe / 小程序 `<web-view>` 内的引导 | 契约已定 |
 | 无障碍（焦点陷落、`aria-live`、键盘操作） | 待设计 |
 | 多语言文案 | 待设计 |
@@ -206,9 +234,10 @@ guide.on('end', () => { /* 只在这时才该写"已完成" */ })
 - [x] **M0 脚手架**：pnpm workspace + Vite 多入口 + TS + ESLint，三产物（ESM/CJS/IIFE）与 `taplu.css` 可出，`apps/playground` 纯 `<script>` 验收
 - [x] **M1 内核**：resolver（候选链自愈）+ controller（推进/必须真操作/进度）+ driver.js renderer + memoryStore，`<script>` 能跑完一条四步骤引导，且删掉 `data-guide` 后自动降级到第二候选
 - [x] **M2 跨页**：flow 用 `next` 串联、`sessionStorage` 便签与进度、`httpStore`、`createBrowserRouter()`；playground 拆成两页，第 1 页结束后第 2 页自动续上
-- [ ] **M3 拾取器**：`enterPickMode()` 页内点选元素生成步骤（含候选链采集）
-- [ ] **M4 门面**：演示页、文档站、`useGuide` 适配层
-- [ ] **M5 生态**：Vue/React 示例、断链上报看板（可选）
+- [x] **M3 拾取器**：`pickElement()` 页内点选元素，按 `data-guide` → `id` → `name` → 文案 → 结构路径采出候选链，采集即回验；playground 里点三个元素即可生成可运行的 JSON
+- [ ] **M4 builder**：可视化配置页（iframe 预览 + 步骤面板）、断链命中顺位排行
+- [ ] **M5 门面**：演示页、文档站、`useGuide` 适配层
+- [ ] **M6 生态**：Vue/React 示例、多分支、同源 iframe 一等公民
 
 验收样例不用玩具页面：拿真实系统的「新建查分活动 → 设置 → 发布」这条线跑通。
 

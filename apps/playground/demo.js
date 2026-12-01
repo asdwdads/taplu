@@ -182,6 +182,185 @@
     log('info', broken ? '已删除所有 data-guide（模拟改版）' : '已还原 data-guide')
   })
 
+  /* ── 拾取器：点元素 → 候选链 → 可运行的 flow ─────────────── */
+  var PICK_COUNT = 3
+  var pickState = document.getElementById('pick-state')
+  var pickList = document.getElementById('pick-list')
+  var pickJson = document.getElementById('pick-json')
+  var btnPick = document.getElementById('btn-pick')
+  var btnPickRun = document.getElementById('btn-pick-run')
+  var btnPickClear = document.getElementById('btn-pick-clear')
+
+  var picked = []
+  var pickedFlow = null
+  var pickedGuide = null
+
+  function describeEl(element) {
+    var tag = element.tagName.toLowerCase()
+    if (element.id) return tag + '#' + element.id
+    var key = element.getAttribute('data-guide')
+    if (key) return tag + '[data-guide="' + key + '"]'
+    var text = (element.textContent || '').replace(/\s+/g, ' ').trim()
+    return text && text.length <= 20 ? tag + '「' + text + '」' : tag
+  }
+
+  function renderPicked() {
+    pickList.innerHTML = ''
+    picked.forEach(function (entry, index) {
+      var li = document.createElement('li')
+      li.className = 'pg-pick-item'
+
+      var head = document.createElement('b')
+      head.textContent = '第 ' + (index + 1) + ' 步'
+      li.appendChild(head)
+
+      var name = document.createElement('span')
+      name.textContent = describeEl(entry.element)
+      li.appendChild(name)
+
+      entry.step.target.candidates.forEach(function (candidate) {
+        var chip = document.createElement('code')
+        chip.textContent = candidate.kind + ':' + candidate.expr + ' · ' + (candidate.weight || 0)
+        li.appendChild(chip)
+      })
+
+      var check = document.createElement('span')
+      var resolved = TapLu.resolveTarget(entry.step.target)
+      check.textContent =
+        resolved.element === entry.element
+          ? '回验：第 ' + (resolved.hitLevel + 1) + ' 顺位命中'
+          : '回验失败'
+      li.appendChild(check)
+
+      pickList.appendChild(li)
+    })
+
+    pickedFlow =
+      picked.length === 0
+        ? null
+        : {
+            schemaVersion: 1,
+            key: 'picked-demo',
+            version: 1,
+            name: '拾取器生成的引导',
+            steps: picked.map(function (entry) {
+              return entry.step
+            }),
+          }
+
+    pickJson.textContent = pickedFlow ? JSON.stringify(pickedFlow, null, 2) : '（还没有拾取结果）'
+    btnPickRun.disabled = picked.length === 0
+    pickState.textContent = picked.length === 0 ? '未开始' : '已拾取 ' + picked.length + ' 个'
+  }
+
+  function pickOnce(index) {
+    return TapLu.pickElement({
+      hint: '点第 ' + (index + 1) + ' 个要讲解的元素（Esc 结束）',
+    }).then(function (result) {
+      if (!result) return false
+      var step = TapLu.toStep(result.element, {
+        id: 'picked-' + (index + 1),
+        content: {
+          title: '第 ' + (index + 1) + ' 步：' + describeEl(result.element),
+          body: '这条目标由拾取器采集，候选链 ' + result.target.candidates.length + ' 条。',
+        },
+        placement: index === 0 ? 'right' : 'auto',
+      })
+      picked.push({ element: result.element, step: step })
+      renderPicked()
+      log('pick', '已拾取 ' + describeEl(result.element) + '，候选 ' + result.target.candidates.length + ' 条')
+      return true
+    })
+  }
+
+  function pickSequence(count) {
+    var index = 0
+    function loop() {
+      if (index >= count) return Promise.resolve()
+      return pickOnce(index).then(function (kept) {
+        if (!kept) {
+          log('info', '提前结束拾取（Esc），已采集 ' + picked.length + ' 个')
+          return undefined
+        }
+        index += 1
+        return loop()
+      })
+    }
+    return loop()
+  }
+
+  btnPick.addEventListener('click', function () {
+    if (pickedGuide) {
+      pickedGuide.destroy()
+      pickedGuide = null
+    }
+    guide.stop()
+    picked = []
+    renderPicked()
+    btnPick.disabled = true
+    pickState.textContent = '拾取中…'
+    log('info', '进入拾取模式，最多点 ' + PICK_COUNT + ' 个元素')
+    pickSequence(PICK_COUNT)
+      .then(function () {
+        btnPick.disabled = false
+        if (!pickedFlow) pickState.textContent = '未开始'
+        else log('info', 'JSON 已生成，可以点「用这份 JSON 跑一遍」')
+      })
+      .catch(function (error) {
+        btnPick.disabled = false
+        pickState.textContent = '出错'
+        log('error', error.message)
+      })
+  })
+
+  btnPickRun.addEventListener('click', function () {
+    if (!pickedFlow) return
+    if (pickedGuide) pickedGuide.destroy()
+    pickedGuide = TapLu.createGuide({
+      store: TapLu.createMemoryStore(),
+      renderer: TapLu.driverRenderer(),
+      debug: true,
+      onMiss: function (report) {
+        log('miss', '拾取流程第 ' + report.stepId + ' 步落空')
+      },
+      onError: function (error) {
+        log('error', error.message)
+      },
+    })
+    pickedGuide.on(function (event) {
+      if (event.type === 'step') {
+        var resolved = event.resolved
+        tagState.textContent = '拾取流程 ' + (event.state.stepIndex + 1) + ' / ' + event.state.total + ' 步'
+        metaTarget.textContent = resolved.element
+          ? resolved.element.tagName.toLowerCase() + (resolved.element.id ? '#' + resolved.element.id : '')
+          : '（无目标 / 居中卡片）'
+        metaHit.textContent =
+          resolved.hitLevel < 0
+            ? '全部落空'
+            : '第 ' + (resolved.hitLevel + 1) + ' 顺位命中'
+        metaTried.textContent = resolved.triedSelectors.length ? resolved.triedSelectors.join(' → ') : '—'
+      }
+      if (event.type === 'end') {
+        tagState.textContent = '拾取流程结束（' + event.reason + '）'
+      }
+    })
+    log('start', '用拾取器生成的 JSON 跑一遍（' + pickedFlow.steps.length + ' 步）')
+    pickedGuide.startFlow(pickedFlow)
+  })
+
+  btnPickClear.addEventListener('click', function () {
+    if (pickedGuide) {
+      pickedGuide.destroy()
+      pickedGuide = null
+    }
+    picked = []
+    renderPicked()
+    pickState.textContent = '未开始'
+    log('info', '拾取结果已清空')
+  })
+
+  renderPicked()
+
   /* 自检面板：装上了没有、装的哪一版、样式变量有没有生效 */
   ;(function selfCheck() {
     var box = document.getElementById('selfcheck')
@@ -193,6 +372,8 @@
       ['createGuide()', typeof TapLu.createGuide === 'function'],
       ['driverRenderer()', typeof TapLu.driverRenderer === 'function'],
       ['主题变量生效', style.getPropertyValue('--taplu-primary').trim().length > 0, style.getPropertyValue('--taplu-primary').trim()],
+      ['pickElement()', typeof TapLu.pickElement === 'function'],
+      ['toStep()', typeof TapLu.toStep === 'function'],
       ['导出数量', Object.keys(TapLu).length, Object.keys(TapLu).length + ' 个'],
     ]
     box.innerHTML = ''

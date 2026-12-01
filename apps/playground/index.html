@@ -87,6 +87,26 @@
       </section>
     </main>
 
+    <!-- 下：拾取器（M3） -->
+    <section class="pg-pick" id="picker-panel">
+      <div class="pg-panel-head">
+        <h2>拾取器：点元素就是写教程</h2>
+        <span class="pg-tag" id="pick-state">未开始</span>
+      </div>
+      <p class="pg-pick-lead">
+        点「开始拾取」，然后在上面那块「新建查分」页面上依次点 3 个元素（中途按 Esc 可提前结束）。
+        每点一次，TapLu 会把那个元素采成一条候选链，最后拼成一份能直接运行的 flow——
+        这段 JSON 就是你要交给 <code>createGuide()</code> 的东西，没有坐标、没有手写选择器。
+      </p>
+      <div class="pg-pick-actions">
+        <button id="btn-pick" class="pg-btn primary">开始拾取（3 个元素）</button>
+        <button id="btn-pick-run" class="pg-btn" disabled>用这份 JSON 跑一遍</button>
+        <button id="btn-pick-clear" class="pg-btn">清空</button>
+      </div>
+      <ol class="pg-pick-list" id="pick-list"></ol>
+      <pre class="pg-pick-json" id="pick-json">（还没有拾取结果）</pre>
+    </section>
+
     <footer class="pg-foot">
       <div id="selfcheck" class="pg-selfcheck">正在自检…</div>
       <p class="pg-fine">TapLu 内核与渲染层均来自 <code>packages/core/dist</code>，本页只用 <code>&lt;script&gt;</code> 与 <code>&lt;link&gt;</code>。</p>

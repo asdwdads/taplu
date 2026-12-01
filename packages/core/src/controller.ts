@@ -48,7 +48,30 @@ export interface GuideInstance {
   state(): GuideState
   getProgress(): GuideProgress | null
   resetProgress(flowKey?: string): void
+  /** 订阅全部事件（收到完整 GuideEvent，含 type 字段） */
   on(handler: GuideEventHandler): () => void
+  /** 只订阅某一种事件（回调实参按契约 5.3，一步到位不用自己 if 判断） */
+  on<K extends keyof GuideEventPayloads>(
+    type: K,
+    handler: (...args: GuideEventPayloads[K]) => void,
+  ): () => void
+  /** 取消某种事件的某个监听 */
+  off<K extends keyof GuideEventPayloads>(
+    type: K,
+    handler: (...args: GuideEventPayloads[K]) => void,
+  ): void
+}
+
+/**
+ * `on(type, handler)` 的实参表。
+ * 用元组而不是联合类型，是为了让每个事件拿到自己那份参数，不多不少。
+ */
+export interface GuideEventPayloads {
+  change: [GuideState]
+  step: [GuideState, ResolvedStep]
+  miss: [GuideMissReport]
+  end: [{ flowKey: string; reason: 'done' | 'skipped' | 'closed' | 'error' }]
+  error: [Error, Record<string, unknown>]
 }
 
 const EVENT_NAMES: Record<string, string[]> = {
@@ -62,6 +85,7 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
   const store: GuideStore = options.store ?? createMemoryStore()
   const renderer: GuideRenderer | null = options.renderer ?? null
   const handlers = new Set<GuideEventHandler>()
+  const typedHandlers = new Map<string, Set<(...args: unknown[]) => void>>()
   const continuation: ContinuationStore =
     options.continuation ?? createContinuationStore({ windowMs: options.continueWindowMs })
 
@@ -85,6 +109,68 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
         // 宿主监听器炸了不能把引导带崩
         console.error('[TapLu] 监听器执行出错', error)
       }
+    }
+
+    const typed = typedHandlers.get(event.type)
+    if (!typed) return
+    const args = payloadOf(event)
+    for (const handler of typed) {
+      try {
+        handler(...args)
+      } catch (error) {
+        console.error('[TapLu] 监听器执行出错', error)
+      }
+    }
+  }
+
+  /**
+   * 两种写法都收：
+   *   on(handler)        —— 要全部事件的人（自己 if 判断 type）
+   *   on('step', cb)     —— 只要一种的人（实参按 GuideEventPayloads，一步到位）
+   */
+  function subscribe(first: unknown, second?: unknown): () => void {
+    if (typeof first === 'function') {
+      const handler = first as GuideEventHandler
+      handlers.add(handler)
+      return () => {
+        handlers.delete(handler)
+      }
+    }
+
+    if (typeof first !== 'string' || typeof second !== 'function') return () => undefined
+    const handler = second as (...args: unknown[]) => void
+    const bucket = typedHandlers.get(first) ?? new Set<(...args: unknown[]) => void>()
+    bucket.add(handler)
+    typedHandlers.set(first, bucket)
+    return () => {
+      bucket.delete(handler)
+      if (bucket.size === 0) typedHandlers.delete(first)
+    }
+  }
+
+  function unsubscribe(type: unknown, handler: unknown): void {
+    if (typeof type !== 'string' || typeof handler !== 'function') return
+    const bucket = typedHandlers.get(type)
+    if (!bucket) return
+    bucket.delete(handler as (...args: unknown[]) => void)
+    if (bucket.size === 0) typedHandlers.delete(type)
+  }
+
+  /** 把完整事件拆成 `on(type, handler)` 约定的实参 */
+  function payloadOf(event: Parameters<GuideEventHandler>[0]): unknown[] {
+    switch (event.type) {
+      case 'change':
+        return [event.state]
+      case 'step':
+        return [event.state, event.resolved]
+      case 'miss':
+        return [event.report]
+      case 'end':
+        return [{ flowKey: event.flowKey, reason: event.reason }]
+      case 'error':
+        return [event.error, {}]
+      default:
+        return []
     }
   }
 
@@ -472,9 +558,7 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
         fail(error)
       }
     },
-    on(handler: GuideEventHandler): () => void {
-      handlers.add(handler)
-      return () => handlers.delete(handler)
-    },
+    on: subscribe as GuideInstance['on'],
+    off: unsubscribe as GuideInstance['off'],
   }
 }

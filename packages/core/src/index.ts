@@ -38,6 +38,12 @@ export { createBrowserRouter, createStaticRouter } from './router/browser'
 export { createContinuationStore, routeMatches } from './continuation'
 export type { ContinuationOptions } from './continuation'
 
+/* 拾取器：页面上点一下元素 -> 一条候选链 / 一个步骤骨架 */
+export { pickElement, isPicking, resolvePickTarget } from './picker/pick'
+export type { PickModeOptions, ResolvePickTargetOptions } from './picker/pick'
+export { describeTarget, toStep, suggestStepId, looksGeneratedId } from './picker/target'
+export type { PickOptions, PickedElement } from './picker/target'
+
 /* 自愈解析：想自己写渲染层或做断链诊断的人会直接用这些 */
 export { resolveTarget, waitForTarget, matchesExpect, isVisible } from './resolver'
 export type { ResolveOptions, ResolveResult, WaitOptions } from './resolver'

@@ -72,7 +72,7 @@ function safeQueryAll(scope: ParentNode, selector: string): Element[] {
  * 「更多」按钮），expect 里的 tag/文案正是用来在这些同名元素里挑出对的那个。
  * 只取第一个会在「列表第一项不是我们要的那行」时误判成选对了。
  */
-function queryAllBySelector(selector: GuideSelector, root: ParentNode): Element[] {
+export function queryAllBySelector(selector: GuideSelector, root: ParentNode): Element[] {
   const scope = selector.scope ? (safeQuery(root, selector.scope) ?? root) : root
 
   switch (selector.kind) {

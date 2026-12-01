@@ -433,13 +433,18 @@ interface GuideState {
   canNext: boolean
 }
 
-guide.on('change', (state: GuideState) => void)      // 每次状态变化
-guide.on('step',   (state: GuideState) => void)      // 进入某步
+guide.on('change', (state: GuideState) => void)                    // 每次状态变化
+guide.on('step',   (state: GuideState, resolved: ResolvedStep) => void)
 guide.on('miss',   (report: GuideMissReport) => void)
-guide.on('end',    (result: { flowKey: string; reason: string }) => void)
+guide.on('end',    (result: { flowKey: string; reason: 'done'|'skipped'|'closed'|'error' }) => void)
 guide.on('error',  (err: Error, ctx: object) => void)
-guide.off(event, handler)
+guide.off('step', handler)
+
+// 另一种写法：不要类型判断，直接收完整事件（含 type 与 resolved）
+guide.on((event: GuideEvent) => void)
 ```
+
+两种订阅形态并存：`on(type, handler)` 给只关心一种事件的人（实参见上，`step` 额外给 `resolved`），`on(handler)` 给要统一处理的人。两者都返回退订函数，`off(type, handler)` 与返回值等价。事件顺序为 `change` → `step`。
 
 > 事件回调必须带**完整状态快照**，不暴露内核内部对象。这是以后写 `useGuide` 时能一行转成 `ref` 的前提。
 
@@ -449,15 +454,19 @@ guide.off(event, handler)
 <!-- IIFE：全局 TapLu -->
 <script src="https://unpkg.com/taplu/dist/taplu.iife.js"></script>
 <script>
-  TapLu.createGuide({ store: TapLu.localStore() }).start('publish-normal')
+  var guide = TapLu.createGuide({
+    store: TapLu.createMemoryStore({ flows: [flow] }),
+    renderer: TapLu.driverRenderer()
+  })
+  guide.start('publish-normal')
 </script>
 ```
 
 ```js
 // ESM
-import { createGuide, localStore, driverRenderer } from 'taplu'
+import { createGuide, createMemoryStore, driverRenderer } from 'taplu'
 // CJS
-const { createGuide } = require('taplu')
+const { createGuide, createMemoryStore, driverRenderer } = require('taplu')
 ```
 
 ---
@@ -519,10 +528,41 @@ else                        -> 跳过这一步（continueOnMiss）
 约束：
 
 - `safeQuery` 必须 try/catch，非法选择器不能抛到宿主。
-- 元素必须可见（`getBoundingClientRect` 有面积且未 `display:none`/`visibility:hidden`）。
+- 元素必须可见：判定只看 `isConnected`、`display`、`visibility`，**不看 `getBoundingClientRect`**（jsdom 无布局，靠 rect 会把所有元素判成不可见，单元测试与 SSR 预览全废）。
 - 元素可能在 iframe 内：同源 iframe 要把 `document` 换成 iframe 的 document 再查（一等公民，写进内核）。
 - 元素可能在弹窗里且尚未打开：支持 `waitForElement`（`advance` 之前最多等 N 秒）。
 - 命中后若用了非第一级选择器，**也上报**（`hitLevel`），这是“该补 data-guide 了”的信号。
+
+### 7.1 拾取器（反向操作）
+
+解析是 `GuideTarget → Element`，拾取是 `Element → GuideTarget`。两者共用同一套查询与可见性判定，
+所以「点出来的步骤」与「播放时的解析」不会各说各话。
+
+```ts
+pickElement(options?: PickModeOptions): Promise<PickedElement | null>
+describeTarget(element: Element, options?: PickOptions): GuideTarget
+toStep(element: Element, patch?: Partial<GuideStep>, options?: PickOptions): GuideStep
+resolvePickTarget(element: Element, options?: ResolvePickTargetOptions): Element
+isPicking(): boolean
+```
+
+候选权重（采集时按此顺序书写、按 `weight` 降序尝试）：
+
+| kind | 采集来源 | 默认权重 | 何时不采 |
+| --- | --- | --- | --- |
+| `attr` | `data-guide` | 100 | 元素没有该属性 |
+| `id` | `id` | 80 | id 像框架生成（`:r1:`、`el-id-2048-7`、含 6 位以上连续数字） |
+| `name` | 表单 `name` | 70 | 没有 |
+| `text` | 元素**自身**直接文本 | 60 | 超过 40 字（长文案会命中整块容器） |
+| `path` | `tag:nth-of-type(n)` 链 | 30 | 关掉 `includePath` |
+
+规则：
+
+1. **采集即回验**：每条候选立刻用 resolver 的同一套查询跑一遍，命不中该元素就丢弃——宁可少一条兜底，不留永远命不中的候选。
+2. **`match.max` 只在全唯一时写 1**：所有候选当前都唯一才加这条强约束，将来列表多一行就会按 miss 上报。
+3. **提升只发生在 `data-guide` 上**：点容器里的文字，默认提到最近的 `data-guide` 祖先（4 层内），因为那是作者有意标注的语义块；按住 Alt 点选则精确到最里层。id 与文案不参与提升。
+4. **采集阶段绝不触发页面业务**：监听全部走 capture，`click` 一律 `preventDefault + stopPropagation`——「点一下这个删除按钮」在采集时不能真的把数据删了。
+5. **同一时刻只允许一个拾取会话**：新的 `pickElement()` 会取消上一次（旧 Promise 以 `null` 结束，调用方不会被吊死）；Esc / 右键 / `AbortSignal` 都能取消。
 
 ---
 
@@ -602,3 +642,7 @@ core 的构建产物：
 | 12-01 | 路由匹配**显式**：不写=任意页，尾星=前缀，其余精确（忽略查询串/锚点/尾斜杠） | 「隐式前缀」会让 `/p/abc` 吃掉 `/p/abcdef`，这种 bug 出现在引导里用户只会觉得「它乱弹」 |
 | 12-01 | `next` 的 `route` 不写时**本页立刻接着放** | 不然「紧接着再讲一步」要绕一大圈给个假路由 |
 | 12-01 | 进度实现先做 `createSessionStore`，不做 `localStore` | 第一版要的是「这一趟教完」，不是跨会话统计；localStorage 的永久语义反而容易变成「永远不再提示」 |
+
+- **2026-12-01（M3）**：拾取器只采「能用 resolver 回验命中的候选」，命不中就丢弃——不留永远命不中的兜底。理由是候选链的价值在于「能用」，多一条永远错的候选只会让断链报告失真。
+- **2026-12-01（M3）**：点容器内的文字默认提升到最近的 `data-guide` 祖先（4 层内），Alt 点选不提升。理由是 `data-guide` 是作者有意标注的语义块，而 id/文案常落在叶子上。
+- **2026-12-01（M3）**：事件订阅同时支持 `on(handler)` 与 `on(type, handler)`；后者 `step` 事件额外给 `resolved`。理由是契约 5.3 早就这么写，而实现一度只有前者——契约优先，改实现。
