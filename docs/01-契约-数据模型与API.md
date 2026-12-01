@@ -163,7 +163,7 @@ interface GuideLink {
    `route` 匹配且窗口未过期 → 继续播放，并**消费该便签**（只可续播一次）。
 3. 窗口为 30 分钟（`continueWindowMs` 可修改，0 表示不过期）。过期便签在读取时丢弃，避免次日打开页面时意外弹出引导。
 4. 宿主主动调用 `guide.start(key)` 时优先级高于续播：传入 key 时按传入值执行。
-5. 路由匹配规则：`undefined`/空串表示任意页面；以 `*` 结尾表示前缀匹配（`/p/*` 命中 `/p/abc`）；其余情况在忽略查询串、锚点与结尾斜杠后精确比较。**不做隐式前缀匹配**，避免 `/p/abc` 误命中 `/p/abcdef`。
+5. 路由匹配规则：`undefined`/空串表示任意页面；以 `*` 结尾表示前缀匹配（`/p/*` 命中 `/p/abc`）；以 `*` 开头表示后缀匹配（`*tour/settings.html` 同时命中 `/apps/demo/tour/settings.html` 与 `/taplu/tour/settings.html`，用于同一套页面挂在开发路径与线上子路径两种情形）；其余情况在忽略查询串、锚点与结尾斜杠后精确比较。**不做隐式前缀匹配**，避免 `/p/abc` 误命中 `/p/abcdef`。
 6. `carryState: true`（缺省）时，便签携带上一条流程的 `meta`，宿主可通过 `guide.pending()?.carry` 读取（例如上文中的活动 id）。
 
 ### 3.5.1 步骤级分支：GuideBranch
@@ -788,6 +788,7 @@ core 的构建产物：
 | 11-30 | 不做 open-core 的分目录授权 | Usertour 对 `ee`/`enterprise` 目录另行授权的做法会阻碍自托管客户采用 |
 | 12-01 | 跨页便签存放于 **sessionStorage**（`taplu:continue`），消费一次即清除；窗口 30 分钟 | 换页即换文档，内存状态必然丢失；窗口过期后自动丢弃，避免次日意外弹出引导 |
 | 12-01 | 路由匹配**显式**：不写表示任意页，尾星表示前缀，其余精确匹配（忽略查询串/锚点/尾斜杠） | 隐式前缀会使 `/p/abc` 误命中 `/p/abcdef`；此类缺陷在引导中的表现为在不相关页面弹出 |
+| 12-01 | 路由可用首星做后缀匹配 | 静态站与本地开发路径不同（`/taplu/tour/...` 对 `/apps/demo/tour/...`），逐份改 JSON 不现实 |
 | 12-01 | `next` 的 `route` 未写时**本页立即继续播放** | 否则在同一页追加一个步骤需要虚构一个路由 |
 | 12-01 | 进度实现先做 `createSessionStore`，不做 `localStore` | 第一版关注本次流程的完成情况，而非跨会话统计；localStorage 的永久语义容易导致「永远不再提示」 |
 | 12-01 | 补 `createLocalStore()` 与 `guide.startOnce()`，并保留「仅 done / skipped 计为已看过」 | 实际接入方需要「同一台设备只展示一次」，此前只能依赖 httpStore 配套后端；`flow.start.once === false` 允许作者显式要求每次都播放 |

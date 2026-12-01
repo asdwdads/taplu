@@ -96,12 +96,23 @@ function normalize(route: string): string {
  * - 以 `*` 结尾：前缀匹配，`/p/*` 命中 `/p/abc`
  * - 其余：忽略查询串、锚点与结尾斜杠后精确比较
  */
+/**
+ * 路由是否匹配当前页面。
+ *
+ * - 不写（或空串）：任意页都算命中
+ * - 末尾带 `*`：前缀匹配，适合「这一整块都算」
+ * - 开头带 `*`：后缀匹配，适合同一套页面挂在不同的子路径下（本地 `/apps/demo/...`、线上 `/taplu/...`）
+ * - 其余：忽略查询串、锚点与末尾斜杠后精确比较
+ */
 export function routeMatches(route: string | undefined, current: string): boolean {
   if (!route) return true
   const target = route.trim()
   if (!target) return true
   if (target.endsWith('*')) {
     return normalize(current).startsWith(normalize(target.slice(0, -1)))
+  }
+  if (target.startsWith('*')) {
+    return normalize(current).endsWith(normalize(target.slice(1)))
   }
   return normalize(target) === normalize(current)
 }

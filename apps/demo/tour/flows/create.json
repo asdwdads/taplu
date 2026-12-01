@@ -83,7 +83,7 @@
   "next": [
     {
       "flowKey": "demo-publish-2",
-      "route": "/apps/demo/tour/settings.html"
+      "route": "*tour/settings.html"
     }
   ]
 }

@@ -61,6 +61,12 @@ describe('routeMatches', () => {
     expect(routeMatches('/p/*', '/p/abc')).toBe(true)
     expect(routeMatches('/p/*', '/q/abc')).toBe(false)
   })
+
+  it('首星是后缀匹配，适合同一套页面挂在不同子路径', () => {
+    expect(routeMatches('*tour/settings.html', '/apps/demo/tour/settings.html')).toBe(true)
+    expect(routeMatches('*tour/settings.html', '/taplu/tour/settings.html')).toBe(true)
+    expect(routeMatches('*tour/settings.html', '/taplu/tour/create.html')).toBe(false)
+  })
 })
 
 describe('跨页续播', () => {
