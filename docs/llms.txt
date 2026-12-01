@@ -18,8 +18,8 @@
 ## 最小接入
 
 ```html
-<link rel="stylesheet" href="https://unpkg.com/@liuqinhang/taplu@0.1.0-dev.3/dist/taplu.css">
-<script src="https://unpkg.com/@liuqinhang/taplu@0.1.0-dev.3/dist/taplu.iife.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/@liuqinhang/taplu@0.1.0-dev.4/dist/taplu.css">
+<script src="https://unpkg.com/@liuqinhang/taplu@0.1.0-dev.4/dist/taplu.iife.js"></script>
 <script>
   const flow = {
     schemaVersion: 1, key: 'publish-query', version: 1, name: '发布一条查询',

@@ -1,6 +1,6 @@
 {
   "name": "@liuqinhang/builder",
-  "version": "0.1.0-dev.3",
+  "version": "0.1.0-dev.4",
   "description": "TapLu 配置台：在页面上点元素、填文案、导出引导 JSON",
   "type": "module",
   "license": "Apache-2.0",
@@ -32,17 +32,17 @@
     "taplu"
   ],
   "dependencies": {
-    "@liuqinhang/taplu": "0.1.0-dev.3"
+    "@liuqinhang/taplu": "0.1.0-dev.4"
   },
   "publishConfig": {
     "access": "public"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/xuehuianjiao/taplu.git"
+    "url": "git+https://github.com/asdwdads/taplu.git"
   },
-  "homepage": "https://github.com/xuehuianjiao/taplu#readme",
+  "homepage": "https://asdwdads.github.io/taplu/",
   "bugs": {
-    "url": "https://github.com/xuehuianjiao/taplu/issues"
+    "url": "https://github.com/asdwdads/taplu/issues"
   }
 }
