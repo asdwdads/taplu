@@ -8,11 +8,11 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "build": "vite build packages/core && tsc -p packages/core/tsconfig.build.json --emitDeclarationOnly --outDir packages/core/dist",
+    "build": "vite build packages/core && tsc -p packages/core/tsconfig.build.json --emitDeclarationOnly --outDir packages/core/dist && vite build packages/builder && tsc -p packages/builder/tsconfig.build.json --emitDeclarationOnly --outDir packages/builder/dist",
     "dev": "npm run build && node scripts/dev-server.mjs",
     "serve": "node scripts/dev-server.mjs",
     "lint": "eslint .",
-    "typecheck": "tsc -p packages/core/tsconfig.json --noEmit",
+    "typecheck": "tsc -p packages/core/tsconfig.json --noEmit && tsc -p packages/builder/tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
     "test:e2e": "playwright test",
     "verify:iife": "node scripts/verify-iife.mjs"

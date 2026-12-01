@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>TapLu · 配置台验收</title>
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="../../packages/core/dist/taplu.css" />
+<link rel="stylesheet" href="../../packages/builder/dist/builder.css" />
+<style>
+  :root { --ink: #1f2329; --line: #e5e8ef; --brand: #2563eb; --soft: #f7f9fc; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 32px 24px 120px;
+    padding-right: 432px; /* 给右侧配置台留出位置，方便点击被引导的元素 */
+    font: 14px/1.65 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    color: var(--ink);
+    background: #fbfcfe;
+  }
+  h1 { font-size: 20px; margin: 0 0 6px; }
+  .sub { color: #6b7280; margin: 0 0 20px; }
+  .hint {
+    display: inline-block; margin-bottom: 18px; padding: 6px 12px;
+    border-radius: 999px; background: #eef4ff; color: #1c4ed8; font-size: 12.5px;
+  }
+  .steps { display: flex; gap: 10px; margin-bottom: 18px; }
+  .steps span { padding: 4px 10px; border-radius: 999px; background: #eef1f6; color: #6b7280; font-size: 12px; }
+  .steps span.on { background: var(--brand); color: #fff; }
+  .card { padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: #fff; margin-bottom: 16px; }
+  .drop {
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    padding: 34px 18px; border: 2px dashed #cfd6e4; border-radius: 12px;
+    background: #fafbff; color: #6b7280; cursor: pointer;
+  }
+  .drop strong { color: var(--ink); font-size: 15px; }
+  .row { display: flex; gap: 10px; align-items: center; margin-top: 14px; }
+  button.act {
+    padding: 8px 16px; border-radius: 8px; border: 1px solid var(--line);
+    background: #fff; font: inherit; cursor: pointer;
+  }
+  button.act.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+  #log {
+    margin-top: 18px; padding: 12px; border-radius: 10px; background: #0f172a;
+    color: #cbd5e1; font: 12px/1.6 ui-monospace, Consolas, monospace;
+    max-height: 160px; overflow: auto; white-space: pre-wrap;
+  }
+</style>
+</head>
+<body>
+  <h1>新建查分活动</h1>
+  <p class="sub">这是一个被引导的页面，同时挂着 TapLu 配置台。右侧面板里点「拾取元素」，然后点页面上任意位置即可生成一步。</p>
+  <span class="hint">验收要点：拾取 → 填文案 → 预览 → 导出 JSON → 刷新页面草稿还在</span>
+
+  <div class="steps"><span class="on">1 上传表格</span><span>2 设置查询</span><span>3 发布</span></div>
+
+  <div class="card">
+    <div class="drop" id="wz-drop" data-guide="upload">
+      <strong>点击或拖拽 Excel 到这里</strong>
+      <span>支持 .xls / .xlsx / .csv，单个文件不超过 10MB</span>
+    </div>
+    <div class="row">
+      <button class="act" id="wz-save">保存为草稿</button>
+      <button class="act primary" id="wz-next" data-guide="next">下一步：设置查询</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong>名单预览</strong>
+    <p class="sub" style="margin:6px 0 0">姓名 / 班级 / 总分（示例数据）</p>
+  </div>
+
+  <pre id="log">配置台事件会打印在这里</pre>
+
+  <script src="../../packages/core/dist/taplu.iife.js"></script>
+  <script src="../../packages/builder/dist/builder.iife.js"></script>
+  <script src="builder.js"></script>
+</body>
+</html>

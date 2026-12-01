@@ -19,7 +19,7 @@ TapLu 是一个**页面内交互式引导**的运行时：你把「先点这里�
 
 它不假装自己是平台：没有后台、没有数据库、不用注册账号、不用 Docker。配置从哪来由你决定——一起来的 `memoryStore(flow)`，或者你自己的接口 `httpStore('/api/guides')`。
 
-**当前状态：M3（页内拾取器）已跑通。** 契约见 [docs/01-契约-数据模型与API.md](docs/01-契约-数据模型与API.md)，验收记录见 [docs/02-验收-M1内核.md](docs/02-验收-M1内核.md)、[docs/03-验收-M2跨页.md](docs/03-验收-M2跨页.md)、[docs/04-验收-M3拾取器.md](docs/04-验收-M3拾取器.md)。现在能做的：一份 JSON + 一个 `<script>`，在真实页面上高亮元素、弹解说、只在用户真点了目标才走下一步、元素改版时沿候选链降级；一条引导走完可以在**下一页接着放**（`sessionStorage` 便签，30 分钟窗口）；写教程时不用手写选择器，`pickElement()` 点一下元素就把候选链采回来。**可视化配置页（builder）还没写。** 0.1.0 之前请勿在生产环境依赖。
+**当前状态：M4（可视化配置台）已跑通。** 契约见 [docs/01-契约-数据模型与API.md](docs/01-契约-数据模型与API.md)，验收记录见 [docs/02-验收-M1内核.md](docs/02-验收-M1内核.md)、[docs/03-验收-M2跨页.md](docs/03-验收-M2跨页.md)、[docs/04-验收-M3拾取器.md](docs/04-验收-M3拾取器.md)、[docs/05-验收-M4配置台.md](docs/05-验收-M4配置台.md)。现在能做的：一份 JSON + 一个 `<script>`，在真实页面上高亮元素、弹解说、只在用户真点了目标才走下一步、元素改版时沿候选链降级；一条引导走完可以在**下一页接着放**（`sessionStorage` 便签，30 分钟窗口）；写教程时不用手写选择器，`pickElement()` 点一下元素就把候选链采回来；配置台 `@taplu/builder` 往页面里挂一个浮动抽屉，拾取 → 填文案 → 立即预览 → 导出或粘贴导入，草稿存在本机。**断链命中顺位排行还没做，iframe 里的预览也还不支持。** 0.1.0 之前请勿在生产环境依赖。
 
 ---
 
@@ -149,6 +149,24 @@ if (picked) {
 按住 `Alt` 点选可以精确到最里层元素；不按则提升到最近的 `data-guide` 容器——
 因为作者标了 `data-guide`，就是想讲那整块。
 
+### 不想手写 JSON：挂上配置台
+
+```html
+<link rel="stylesheet" href="https://unpkg.com/taplu/dist/taplu.css" />
+<link rel="stylesheet" href="https://unpkg.com/@taplu/builder/dist/builder.css" />
+<script src="https://unpkg.com/taplu/dist/taplu.iife.js"></script>
+<script src="https://unpkg.com/@taplu/builder/dist/builder.iife.js"></script>
+<script>
+  // 页面右侧会多出一个抽屉：拾取元素 → 填文案 → 预览 → 导出 JSON
+  const builder = TapLuBuilder.createBuilder({ name: '发布一条查询', key: 'publish' })
+  builder.on('pick', ({ index, target }) => console.log('第', index + 1, '步', target.candidates[0]))
+</script>
+```
+
+配置台是**注入到目标页面里的浮动抽屉**，不是 iframe 后台：driver.js 只能在它所在的
+document 里画遮罩，放进 iframe 就什么都盖不住。代价是它和被引导的页面同源同窗口，
+好处是「拾取 → 填文案 → 立刻预览」是一条闭环，不用来回切换。
+
 ---
 
 ## 能做什么
@@ -165,6 +183,7 @@ if (picked) {
 | 进度记录：内存 store 记下完成/跳过到哪一步，miss 也能收 | 已实现 |
 | **跨页续播**：flow 之间用 `next` 串联，`sessionStorage` 便签 30 分钟窗口，`resume()` 一句接上 | 已实现 |
 | **元素点选器**：在页面里直接点元素生成步骤，不装浏览器扩展 | 已实现 |
+| **配置台**：`@taplu/builder` 注入目标页的浮动抽屉，拾取 → 填文案 → 预览 → 导出 / 粘贴导入，草稿存 `localStorage` | 已实现 |
 | 同源 iframe / 小程序 `<web-view>` 内的引导 | 契约已定 |
 | 无障碍（焦点陷落、`aria-live`、键盘操作） | 待设计 |
 | 多语言文案 | 待设计 |
@@ -235,9 +254,10 @@ if (picked) {
 - [x] **M1 内核**：resolver（候选链自愈）+ controller（推进/必须真操作/进度）+ driver.js renderer + memoryStore，`<script>` 能跑完一条四步骤引导，且删掉 `data-guide` 后自动降级到第二候选
 - [x] **M2 跨页**：flow 用 `next` 串联、`sessionStorage` 便签与进度、`httpStore`、`createBrowserRouter()`；playground 拆成两页，第 1 页结束后第 2 页自动续上
 - [x] **M3 拾取器**：`pickElement()` 页内点选元素，按 `data-guide` → `id` → `name` → 文案 → 结构路径采出候选链，采集即回验；playground 里点三个元素即可生成可运行的 JSON
-- [ ] **M4 builder**：可视化配置页（iframe 预览 + 步骤面板）、断链命中顺位排行
+- [x] **M4 builder**：`@taplu/builder` 配置台——注入目标页面的浮动抽屉，点元素成步骤、填文案与推进规则、一键预览（预览里 action 步骤同样必须真点），导出 JSON / 粘贴导入，草稿存 `localStorage`
+- [ ] **M4b 断链排行**：按 `hitLevel` 与 miss 上报统计「哪些步骤在靠兜底、哪些已经找不到」
 - [ ] **M5 门面**：演示页、文档站、`useGuide` 适配层
-- [ ] **M6 生态**：Vue/React 示例、多分支、同源 iframe 一等公民
+- [ ] **M6 生态**：Vue/React 示例、多分支、同源 iframe 一等公民（含 iframe 内预览）
 
 验收样例不用玩具页面：拿真实系统的「新建查分活动 → 设置 → 发布」这条线跑通。
 

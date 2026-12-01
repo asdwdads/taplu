@@ -1,0 +1,337 @@
+import {
+  createGuide,
+  createMemoryStore,
+  driverRenderer,
+  pickElement,
+  toStep,
+  type GuideFlow,
+  type GuideInstance,
+  type GuideStep,
+} from 'taplu'
+import './builder.css'
+import {
+  addStep,
+  createDraft,
+  fromFlow,
+  moveStep,
+  removeStep,
+  toFlow,
+  updateStep,
+  type BuilderDraft,
+} from './draft'
+import { createPanel, type PanelCore } from './panel'
+
+/**
+ * 配置台：把「写引导」从手写 JSON 变成「在页面上点两下」。
+ *
+ * 它复用内核的拾取器（`pickElement`）与播放器（`createGuide`），自己只负责
+ * 三件事：维护草稿、把草稿画成面板、把草稿导出成 `GuideFlow`。
+ * 因此配置台不引入第二套解析逻辑 —— 点出来的步骤，跑起来就是同一套候选链。
+ */
+export interface BuilderOptions {
+  /** 面板挂到哪个元素里，缺省挂到 body（固定右侧抽屉） */
+  mount?: Element | string | null
+  /** 同源 iframe：拾取在 iframe 的文档里进行（预览仍然在宿主文档，见 README） */
+  frame?: HTMLIFrameElement | null
+  /** 草稿持久化的键，传 null 关闭持久化；缺省 `taplu:builder:draft` */
+  storageKey?: string | null
+  name?: string
+  key?: string
+  /** 初始草稿（导入一份已有 flow） */
+  flow?: GuideFlow | null
+  /** 导出回调：拿到最终 JSON，可自行存后端 */
+  onExport?: (flow: GuideFlow) => void
+}
+
+export type BuilderEvent = 'change' | 'export' | 'pick' | 'preview' | 'error'
+
+export interface BuilderInstance {
+  open(): void
+  close(): void
+  toggle(): void
+  destroy(): void
+  getFlow(): GuideFlow
+  setFlow(flow: GuideFlow): void
+  /** 进入拾取模式；传 replaceIndex 则是替换某一步的目标 */
+  pick(replaceIndex?: number): Promise<boolean>
+  preview(): Promise<void>
+  stop(): void
+  on(event: BuilderEvent, handler: (payload?: unknown) => void): () => void
+}
+
+const DEFAULT_STORAGE_KEY = 'taplu:builder:draft'
+
+interface StoredDraft {
+  draft: BuilderDraft
+  selected: number
+}
+
+function resolveMount(mount: BuilderOptions['mount']): Element {
+  if (typeof mount === 'string') {
+    const found = document.querySelector(mount)
+    if (!found) throw new Error(`TapLu builder: 找不到挂载点 ${mount}`)
+    return found
+  }
+  if (mount) return mount
+  return document.body
+}
+
+function readStorage(key: string | null): StoredDraft | null {
+  if (!key) return null
+  try {
+    const raw = window.localStorage.getItem(key)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as StoredDraft
+    if (!parsed || typeof parsed !== 'object' || !parsed.draft) return null
+    return parsed
+  } catch {
+    return null
+  }
+}
+
+export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
+  const storageKey = options.storageKey === undefined ? DEFAULT_STORAGE_KEY : options.storageKey
+  const stored = readStorage(storageKey)
+  let draft: BuilderDraft
+  if (options.flow) draft = fromFlow(options.flow)
+  else if (stored) draft = stored.draft
+  else draft = createDraft({ name: options.name, key: options.key })
+
+  let selected = stored && stored.draft === draft ? stored.selected : 0
+  selected = Math.max(0, Math.min(selected, draft.steps.length - 1))
+
+  let guide: GuideInstance | null = null
+  let destroyed = false
+  const listeners = new Map<BuilderEvent, Set<(payload?: unknown) => void>>()
+
+  const emit = (event: BuilderEvent, payload?: unknown): void => {
+    const set = listeners.get(event)
+    if (!set) return
+    for (const handler of set) {
+      try {
+        handler(payload)
+      } catch (error) {
+        // 监听器崩了不能把配置台带崩
+        console.warn('[TapLu builder] 监听器抛出异常', error)
+      }
+    }
+  }
+
+  const persist = (): void => {
+    if (!storageKey) return
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify({ draft, selected }))
+    } catch {
+      // 隐私模式 / 配额满：忽略，草稿只活在当前页面里
+    }
+  }
+
+  const core: PanelCore = {
+    get draft() {
+      return draft
+    },
+    get selected() {
+      return selected
+    },
+    pick(replaceIndex?: number) {
+      void builder.pick(replaceIndex)
+    },
+    preview() {
+      void builder.preview()
+    },
+    stop() {
+      builder.stop()
+    },
+    clear() {
+      if (draft.steps.length && !window.confirm('清空当前草稿的所有步骤？')) return
+      draft.steps = []
+      selected = 0
+      core.notify('已清空')
+      changed()
+    },
+    select(index: number) {
+      selected = Math.max(0, Math.min(index, draft.steps.length - 1))
+      persist()
+      panel.refresh()
+    },
+    update(index, patch) {
+      updateStep(draft, index, patch)
+      persist()
+      emit('change', toFlow(draft))
+    },
+    move(index, delta) {
+      selected = moveStep(draft, index, index + delta)
+      persist()
+      panel.refresh()
+      emit('change', toFlow(draft))
+    },
+    remove(index) {
+      selected = removeStep(draft, index)
+      persist()
+      panel.refresh()
+      emit('change', toFlow(draft))
+      core.notify('已删除这一步')
+    },
+    setMeta(patch) {
+      if (patch.key !== undefined) draft.key = patch.key
+      if (patch.name !== undefined) draft.name = patch.name
+      persist()
+      emit('change', toFlow(draft))
+    },
+    addCentered() {
+      const index = addStep(draft, {
+        id: '',
+        content: { title: '', body: '' },
+      })
+      selected = index
+      persist()
+      panel.refresh()
+      emit('change', toFlow(draft))
+      core.notify('已加入一个居中卡片步骤，填好文案即可')
+    },
+    exportJson() {
+      const flow = toFlow(draft)
+      return JSON.stringify(flow, null, 2)
+    },
+    importJson(text: string) {
+      try {
+        const flow = JSON.parse(text) as GuideFlow
+        if (!flow || typeof flow !== 'object' || !Array.isArray(flow.steps)) {
+          return 'JSON 里没有 steps 数组，看起来不是一份 GuideFlow'
+        }
+        draft = fromFlow(flow)
+        selected = 0
+        persist()
+        panel.refresh()
+        emit('change', toFlow(draft))
+        return null
+      } catch (error) {
+        return `解析失败：${(error as Error).message}`
+      }
+    },
+    notify(message: string, kind?: 'info' | 'error') {
+      panel.notice(message, kind)
+    },
+  }
+
+  const panel = createPanel(core)
+
+  const changed = (): void => {
+    panel.refresh()
+    emit('change', toFlow(draft))
+  }
+
+  const stopPreview = (): void => {
+    guide?.stop()
+    guide = null
+    panel.setPreviewing(false)
+  }
+
+  const builder: BuilderInstance = {
+    open() {
+      panel.root.classList.remove('is-collapsed')
+      panel.root.hidden = false
+    },
+    close() {
+      panel.root.hidden = true
+    },
+    toggle() {
+      panel.root.hidden = !panel.root.hidden
+    },
+
+    destroy() {
+      if (destroyed) return
+      destroyed = true
+      stopPreview()
+      listeners.clear()
+      panel.destroy()
+    },
+
+    getFlow() {
+      return toFlow(draft)
+    },
+
+    setFlow(flow) {
+      draft = fromFlow(flow)
+      selected = 0
+      persist()
+      changed()
+    },
+
+    async pick(replaceIndex?: number): Promise<boolean> {
+      const doc = options.frame?.contentDocument ?? document
+      const hint = replaceIndex === undefined
+        ? '点击要高亮的元素（Alt 精确选择，Esc 取消）'
+        : `点击新的目标位置，替换第 ${replaceIndex + 1} 步（Esc 取消）`
+      let picked
+      try {
+        picked = await pickElement({ doc, hint })
+      } catch (error) {
+        core.notify(`拾取失败：${(error as Error).message}`, 'error')
+        emit('error', error)
+        return false
+      }
+      if (!picked) {
+        core.notify('已取消拾取')
+        return false
+      }
+
+      if (replaceIndex !== undefined) {
+        updateStep(draft, replaceIndex, { target: picked.target })
+        selected = replaceIndex
+        core.notify(`第 ${replaceIndex + 1} 步的目标已更新`)
+        changed()
+        emit('pick', { index: replaceIndex, target: picked.target })
+        return true
+      }
+
+      const patch: Partial<GuideStep> = draft.steps.length === 0 ? { placement: 'right' } : {}
+      const step = toStep(picked.element, patch)
+      const index = addStep(draft, step)
+      selected = index
+      core.notify(`已加入第 ${index + 1} 步，填好文案即可预览`)
+      changed()
+      emit('pick', { index, target: picked.target })
+      return true
+    },
+
+    async preview(): Promise<void> {
+      if (draft.steps.length === 0) {
+        core.notify('还没有步骤，先拾取一个元素', 'error')
+        return
+      }
+      stopPreview()
+      const flow = toFlow(draft)
+      const store = createMemoryStore({ flows: [flow] })
+      guide = createGuide({ store, renderer: driverRenderer(), debug: true })
+      guide.on('end', () => {
+        panel.setPreviewing(false)
+        emit('preview', { flow, reason: 'end' })
+      })
+      panel.setPreviewing(true)
+      emit('preview', flow)
+      guide.start(flow.key)
+    },
+
+    stop() {
+      stopPreview()
+      core.notify('已停止预览')
+    },
+
+    on(event, handler) {
+      const set = listeners.get(event) ?? new Set()
+      set.add(handler)
+      listeners.set(event, set)
+      return () => set.delete(handler)
+    },
+  }
+
+  const parent = resolveMount(options.mount)
+  parent.append(panel.root)
+  panel.refresh()
+
+  return builder
+}
+
+export type { BuilderDraft } from './draft'
+export { toFlow, fromFlow, createDraft } from './draft'

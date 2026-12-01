@@ -1,0 +1,36 @@
+{
+  "name": "@taplu/builder",
+  "version": "0.1.0-dev.0",
+  "description": "TapLu 配置台：在页面上点元素、填文案、导出引导 JSON",
+  "type": "module",
+  "license": "Apache-2.0",
+  "author": "沁航",
+  "sideEffects": [
+    "*.css"
+  ],
+  "main": "./dist/builder.cjs",
+  "module": "./dist/builder.mjs",
+  "types": "./dist/index.d.ts",
+  "unpkg": "./dist/builder.iife.js",
+  "jsdelivr": "./dist/builder.iife.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/builder.mjs",
+      "require": "./dist/builder.cjs"
+    },
+    "./style.css": "./dist/builder.css"
+  },
+  "files": [
+    "dist"
+  ],
+  "keywords": [
+    "product-tour",
+    "onboarding",
+    "guide-builder",
+    "taplu"
+  ],
+  "dependencies": {
+    "taplu": "workspace:*"
+  }
+}

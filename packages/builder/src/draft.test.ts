@@ -1,0 +1,142 @@
+import { describe, expect, it } from 'vitest'
+import type { GuideStep } from 'taplu'
+import {
+  addStep,
+  createDraft,
+  ensureUniqueId,
+  fromFlow,
+  moveStep,
+  normalizeStep,
+  removeStep,
+  stepLabel,
+  targetLabel,
+  toFlow,
+  updateStep,
+} from './draft'
+
+const step = (id: string, title: string): GuideStep => ({
+  id,
+  content: { title },
+})
+
+describe('草稿编排', () => {
+  it('追加步骤并按顺序落位', () => {
+    const draft = createDraft()
+    addStep(draft, step('a', '第一步'))
+    const index = addStep(draft, step('b', '第二步'))
+    expect(index).toBe(1)
+    expect(draft.steps.map((s) => s.id)).toEqual(['a', 'b'])
+  })
+
+  it('插入到指定位置', () => {
+    const draft = createDraft()
+    addStep(draft, step('a', 'A'))
+    addStep(draft, step('c', 'C'))
+    addStep(draft, step('b', 'B'), 1)
+    expect(draft.steps.map((s) => s.id)).toEqual(['a', 'b', 'c'])
+  })
+
+  it('id 撞车时自动加后缀', () => {
+    const draft = createDraft()
+    addStep(draft, step('same', 'X'))
+    const index = addStep(draft, step('same', 'Y'))
+    expect(draft.steps[index]?.id).toBe('same-2')
+    expect(ensureUniqueId(draft, 'same')).toBe('same-3')
+  })
+
+  it('更新只影响目标步骤，且是浅合并', () => {
+    const draft = createDraft()
+    addStep(draft, step('a', 'A'))
+    updateStep(draft, 0, { placement: 'right' })
+    expect(draft.steps[0]?.placement).toBe('right')
+    expect(draft.steps[0]?.content?.title).toBe('A')
+  })
+
+  it('上移与下移，越界不炸', () => {
+    const draft = createDraft()
+    ;['a', 'b', 'c'].forEach((id) => addStep(draft, step(id, id)))
+    expect(moveStep(draft, 2, 0)).toBe(0)
+    expect(draft.steps.map((s) => s.id)).toEqual(['c', 'a', 'b'])
+    expect(moveStep(draft, 0, -5)).toBe(0)
+    expect(moveStep(draft, 99, 1)).toBe(99)
+  })
+
+  it('删除后返回新的选中下标', () => {
+    const draft = createDraft()
+    ;['a', 'b', 'c'].forEach((id) => addStep(draft, step(id, id)))
+    expect(removeStep(draft, 1)).toBe(1)
+    expect(draft.steps.map((s) => s.id)).toEqual(['a', 'c'])
+    expect(removeStep(draft, 1)).toBe(0)
+    expect(removeStep(draft, 5)).toBe(0)
+  })
+})
+
+describe('与 GuideFlow 互转', () => {
+  it('补全标题与 id，导出的键做安全化处理', () => {
+    const draft = createDraft({ name: '发布引导', key: 'publish normal' })
+    addStep(draft, { id: '', content: { title: '  ' } })
+    const flow = toFlow(draft)
+    expect(flow.schemaVersion).toBe(1)
+    expect(flow.key).toBe('publish-normal')
+    expect(flow.name).toBe('发布引导')
+    expect(flow.steps[0]?.id).toBe('step-1')
+    expect(flow.steps[0]?.content?.title).toBe('第 1 步')
+  })
+
+  it('空名称与空 key 回落到缺省值', () => {
+    const draft = createDraft({ name: '   ', key: '  ' })
+    const flow = toFlow(draft)
+    expect(flow.name).toBe('未命名引导')
+    expect(flow.key).toBe('draft-flow')
+    expect(flow.steps).toEqual([])
+  })
+
+  it('导出的是快照：改草稿不影响已导出的 flow', () => {
+    const draft = createDraft()
+    addStep(draft, step('a', 'A'))
+    const flow = toFlow(draft)
+    updateStep(draft, 0, { content: { title: '改了' } })
+    expect(flow.steps[0]?.content?.title).toBe('A')
+  })
+
+  it('flow 读回草稿后可再次导出，内容一致', () => {
+    const draft = createDraft({ name: '往返', key: 'roundtrip' })
+    addStep(draft, {
+      id: 'a',
+      content: { title: '标题', body: '正文' },
+      placement: 'bottom',
+      allow: { skip: false },
+    })
+    const flow = toFlow(draft)
+    const back = fromFlow(flow)
+    expect(toFlow(back)).toEqual(flow)
+  })
+
+  it('normalizeStep 不改原对象', () => {
+    const source: GuideStep = { id: '', content: { title: '' } }
+    const next = normalizeStep(source, 0)
+    expect(source.id).toBe('')
+    expect(next.id).toBe('step-1')
+  })
+})
+
+describe('列表文案', () => {
+  it('没标题时退化成第 N 步', () => {
+    expect(stepLabel({ id: 'a', content: { title: '  ' } }, 2)).toBe('第 3 步')
+    expect(stepLabel({ id: 'a', content: { title: '上传表格' } }, 0)).toBe('上传表格')
+  })
+
+  it('目标摘要取第一条候选，长表达式截断', () => {
+    expect(targetLabel({ id: 'a' })).toBe('无目标（居中卡片）')
+    expect(
+      targetLabel({
+        id: 'a',
+        target: { candidates: [{ kind: 'attr', expr: 'data-guide="upload"' }] },
+      }),
+    ).toBe('attr:data-guide="upload"')
+    const long = 'x'.repeat(60)
+    expect(
+      targetLabel({ id: 'a', target: { candidates: [{ kind: 'css', expr: long }] } }),
+    ).toBe(`css:${long.slice(0, 34)}…`)
+  })
+})
