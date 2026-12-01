@@ -1,6 +1,6 @@
 {
   "name": "@liuqinhang/builder",
-  "version": "0.1.0-dev.0",
+  "version": "0.1.0-dev.3",
   "description": "TapLu 配置台：在页面上点元素、填文案、导出引导 JSON",
   "type": "module",
   "license": "Apache-2.0",
@@ -22,7 +22,8 @@
     "./style.css": "./dist/builder.css"
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md"
   ],
   "keywords": [
     "product-tour",
@@ -31,6 +32,17 @@
     "taplu"
   ],
   "dependencies": {
-    "@liuqinhang/taplu": "workspace:*"
+    "@liuqinhang/taplu": "0.1.0-dev.3"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xuehuianjiao/taplu.git"
+  },
+  "homepage": "https://github.com/xuehuianjiao/taplu#readme",
+  "bugs": {
+    "url": "https://github.com/xuehuianjiao/taplu/issues"
   }
 }
