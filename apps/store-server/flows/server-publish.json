@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "key": "server-publish",
+  "version": 1,
+  "name": "发布一条查询（服务端记录版）",
+  "meta": { "page": "server-demo" },
+  "steps": [
+    {
+      "id": "upload",
+      "target": {
+        "candidates": [
+          { "kind": "attr", "expr": "data-guide=\"upload\"", "weight": 100 },
+          { "kind": "id", "expr": "upload", "weight": 80 }
+        ]
+      },
+      "placement": "bottom",
+      "content": {
+        "title": "第一步：上传名单",
+        "body": "表格第一行是表头，一列对应一个查询条件。上传后系统会先给出解析结果供核对。"
+      },
+      "allow": { "clickOutside": "skip" }
+    },
+    {
+      "id": "publish",
+      "target": {
+        "candidates": [
+          { "kind": "attr", "expr": "data-guide=\"publish\"", "weight": 100 },
+          { "kind": "id", "expr": "publish", "weight": 80 }
+        ]
+      },
+      "placement": "top",
+      "content": {
+        "title": "第二步：发布后家长才能查到",
+        "body": "发布前家长打开链接会看到「活动暂未开放」。这一步需要你自己点击按钮。"
+      },
+      "advance": {
+        "mode": "action",
+        "action": { "event": "click", "timeoutMs": 15000, "onTimeout": "hint" }
+      },
+      "allow": { "clickOutside": "block" }
+    }
+  ]
+}

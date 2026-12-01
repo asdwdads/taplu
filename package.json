@@ -15,7 +15,8 @@
     "typecheck": "tsc -p packages/core/tsconfig.json --noEmit && tsc -p packages/builder/tsconfig.json --noEmit && tsc -p packages/vue/tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
     "test:e2e": "playwright test",
-    "verify:iife": "node scripts/verify-iife.mjs"
+    "verify:iife": "node scripts/verify-iife.mjs",
+    "serve:api": "node apps/store-server/server.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",

@@ -29,6 +29,15 @@ export default tseslint.config(
     },
   },
   {
+    // 参考后端是 Node 侧的 ESM（含 process / Buffer / URL 这些 Node 全局）
+    files: ['apps/store-server/**/*.mjs'],
+    languageOptions: {
+      globals: { ...globals.node },
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+    },
+  },
+  {
     files: ['scripts/**/*.mjs', '**/*.config.{js,ts,mjs}'],
     languageOptions: {
       globals: { ...globals.node },

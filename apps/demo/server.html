@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>服务端记录 · TapLu</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="../../packages/core/dist/taplu.css" />
+<style>
+  :root { --ink: #10141c; --sub: #5b6472; --line: #e6eaf1; --brand: #2563eb; --bg: #f6f8fb; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.65 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; color: var(--ink); background: var(--bg); }
+  .wrap { max-width: 920px; margin: 0 auto; padding: 40px 24px 80px; }
+  h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -.01em; }
+  .lede { margin: 0 0 22px; color: var(--sub); }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; margin-bottom: 18px; }
+  .card h2 { margin: 0 0 14px; font-size: 15px; }
+  .mock { display: grid; gap: 12px; }
+  .drop { display: grid; place-items: center; gap: 6px; padding: 26px; border: 2px dashed #cbd5e1; border-radius: 12px; background: #fbfdff; cursor: pointer; }
+  .drop b { font-size: 14px; }
+  .drop span { font-size: 12.5px; color: var(--sub); }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  button { font: inherit; padding: 9px 16px; border-radius: 9px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+  button.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+  pre { margin: 0; padding: 14px 16px; background: #0f172a; color: #d7e0ee; border-radius: 10px; font: 12.5px/1.6 ui-monospace, Consolas, monospace; overflow: auto; max-height: 260px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--sub); font-weight: 500; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; background: #f1f4f9; padding: 1px 5px; border-radius: 4px; }
+  .note { margin: 12px 0 0; font-size: 12.5px; color: var(--sub); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>服务端记录</h1>
+  <p class="lede">
+    这一页用 <code>createHttpStore()</code>，进度与上报都发给 <code>/api/guides</code>。
+    换浏览器、换设备、清掉本地存储都不会丢——记录在服务端，按请求头 <code>x-taplu-user</code> 分开。
+  </p>
+
+  <div class="card">
+    <h2>当前账号的记录（来自服务端）</h2>
+    <table>
+      <thead><tr><th>引导</th><th>进度</th><th>第几步</th><th>更新时间</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="4">读取中…</td></tr></tbody>
+    </table>
+    <div class="row" style="margin-top:14px">
+      <button class="primary" id="btn-start">开始引导</button>
+      <button id="btn-reset">清掉服务端记录</button>
+      <button id="btn-refresh">刷新记录</button>
+    </div>
+    <p class="note">「清掉服务端记录」调用 <code>DELETE /api/guides/progress/&lt;key&gt;</code>，之后刷新页面会重新教一遍。</p>
+  </div>
+
+  <div class="card">
+    <h2>被引导的页面（模拟新建查分）</h2>
+    <div class="mock">
+      <div class="drop" id="upload" data-guide="upload">
+        <b>点击选择文件，或把表格拖到这里</b>
+        <span>支持 xls / xlsx / csv，第一行当表头</span>
+      </div>
+      <div class="row">
+        <button class="primary" id="publish" data-guide="publish">发布查询</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>原始响应</h2>
+    <pre id="dump">读取中…</pre>
+  </div>
+</div>
+
+<script src="../../packages/core/dist/taplu.iife.js"></script>
+<script src="./server.js"></script>
+</body>
+</html>
