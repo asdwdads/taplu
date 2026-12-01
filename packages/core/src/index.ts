@@ -54,6 +54,10 @@ export type { ResolveOptions, ResolveResult, WaitOptions } from './resolver'
 export { summarizeHits, hitLevelLabel } from './stats'
 export type { HitStatsRow, SummarizeHitsOptions } from './stats'
 
+/* 步骤级分支：按宿主提供的上下文求值，决定去向 */
+export { evaluateCondition, matchBranch } from './branch'
+export type { BranchContext } from './branch'
+
 export type * from './types'
 
 /** 默认实例工厂的简写，等价于 `createGuide({ renderer: driverRenderer() })` */

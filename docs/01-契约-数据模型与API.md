@@ -94,6 +94,8 @@ interface GuideStep {
   allow?: GuideAllow
   // 这一步属于哪个路由。跨页时用它判断“该不该在这里显示”
   route?: GuideRouteMatch
+  // 步骤级分支：按上下文走不同路径。未命中任何分支时按顺序进入下一步
+  next?: GuideBranch[]
   // 元素找不到时的行为
   onMiss?: 'skip' | 'center' | 'abort'   // 默认 skip
   // 宿主自定义字段，内核原样带回事件里
@@ -163,6 +165,29 @@ interface GuideLink {
 4. 宿主主动调用 `guide.start(key)` 时优先级高于续播：传入 key 时按传入值执行。
 5. 路由匹配规则：`undefined`/空串表示任意页面；以 `*` 结尾表示前缀匹配（`/p/*` 命中 `/p/abc`）；其余情况在忽略查询串、锚点与结尾斜杠后精确比较。**不做隐式前缀匹配**，避免 `/p/abc` 误命中 `/p/abcdef`。
 6. `carryState: true`（缺省）时，便签携带上一条流程的 `meta`，宿主可通过 `guide.pending()?.carry` 读取（例如上文中的活动 id）。
+
+### 3.5.1 步骤级分支：GuideBranch
+
+需要按状态走不同路径时，在步骤上写 `next`，不必为每种情况拆一条流程：
+
+```ts
+interface GuideBranch {
+  when?: string          // 条件表达式；省略表示无条件命中
+  stepId?: string        // 跳到本流程内的步骤 id
+  flowKey?: string       // 结束当前流程，交给另一条流程
+  route?: string         // 交给另一条流程时的目标路径；省略表示本页继续
+  carryState?: boolean
+}
+```
+
+求值与匹配规则：
+
+1. 按数组顺序求值，**第一个命中的分支生效**；未写 `when` 的项作为兜底分支。
+2. 条件只支持受限子集：字符串、数字、`true / false / null / undefined`、上下文路径 `a.b.c`、比较 `=== !== == != > < >= <=`、逻辑 `&& || !` 与括号。**不执行任意脚本**；解析失败按 `false` 处理（该分支不命中、按顺序继续），不抛异常。
+3. 上下文由宿主提供：`createGuide({ context })`，或运行时 `guide.setContext(patch)` 合并；`matchBranch(branches, context)` 与 `evaluateCondition(expr, context)` 已导出，可在宿主侧先行判断。
+4. 命中 `stepId` → 跳到该步骤；命中 `flowKey` → 当前流程记为 `done`，按 3.5 的规则交接；两者都未写 → 结束当前流程。
+5. 未命中任何分支 → 按顺序进入下一步。
+6. 一次运行最多切换 500 次步骤，超出按 `error` 结束，用于拦住互相跳转的分支。
 
 ### 3.6 GuideContent
 
@@ -409,6 +434,7 @@ const guide = createGuide({
   continuation?: ContinuationStore, // 默认 sessionStorage 便签
   continueWindowMs?: number,      // 默认 30 分钟，0 = 不过期
   autoResume?: boolean,           // 默认 true：路由变化时自动续上匹配的便签
+  context?: Record<string, unknown>, // 分支条件的求值上下文，如 { role: 'teacher' }
   onMiss?: (report: GuideMissReport) => void,
   onError?: (err: Error) => void,
 })
@@ -437,6 +463,8 @@ guide.destroy(): Promise<void>      // 摘掉遮罩、监听、DOM
 guide.state: GuideState             // 只读快照
 guide.getProgress(key: string): Promise<GuideProgress | null>
 guide.startOnce(key?: string): Promise<boolean>  // 只看没看过的那一次；看过返回 false 且不画
+guide.setContext(patch: Record<string, unknown>): void  // 合并分支条件上下文，下一次步骤切换生效
+guide.getContext(): Record<string, unknown>             // 读取上下文副本
 guide.resetProgress(key: string): Promise<void>   // “再看一遍”
 ```
 
@@ -777,3 +805,8 @@ core 的构建产物：
 - **2026-12-01（M6b）**：适配层只做薄转发，Vue 生命周期仅用于**建立与移除监听**，不持有引导实例。理由是跨页续播必须在组件卸载后继续生效；将实例放入组件状态是该类方案最常见的失败方式。
 - **2026-12-01（M6b）**：实例按 `id` 缓存在模块级 `registry`，仅在 `disposeGuide()` 时销毁。理由是同一引导会跨多个路由，逐路由调用 `createGuide` 会产生互不共享的多份进度。
 - **2026-12-01（M6b）**：`vue` 采用 peerDependency，IIFE 形态外置。理由是打入第二份 Vue 会与宿主运行时冲突（不同副本的 `ref` 互不识别）。
+- **2026-12-01（M6c）**：多分支采用**步骤级 `next` 数组 + 受限条件表达式**，不引入独立的分支节点。理由是分支的判断点就在某个步骤结束后，独立节点会让「讲什么」与「往哪走」分离；受限表达式可穷举测试，且不执行宿主脚本。
+- **2026-12-01（M6c）**：条件解析失败按 `false` 处理，不抛异常。理由是引导属于增强层，一条写错的条件不应中断整条流程。
+- **2026-12-01（M6c）**：上下文由宿主注入（`context` 选项与 `setContext()`），内核不读取任何全局状态。理由与路由注入一致：内核无法知道宿主的账号、套餐或权限模型。
+- **2026-12-01（M6c）**：一次运行最多 500 次步骤切换，超出记 `error` 结束。理由是互跳分支是穷举表达式的必然风险，需要在运行时给出确定上限。
+- **2026-12-01（M6c）**：React 侧不提供官方适配层，示例页 `apps/demo-react/` 用 `useEffect` 订阅 `change` 事件，约 15 行。理由是 React 与 Vue 的差异只在订阅方式，为对称增加一个包会扩大维护面；待有真实接入方提出需求后再提供 `@taplu/react`。

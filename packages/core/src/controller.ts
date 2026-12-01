@@ -1,3 +1,4 @@
+import { matchBranch } from './branch'
 import { routeMatches, createContinuationStore } from './continuation'
 import { resolveTarget, waitForTarget } from './resolver'
 import { createMemoryStore } from './store/memory'
@@ -7,6 +8,7 @@ import type {
   GuideFlow,
   GuideHitReport,
   GuideInstanceOptions,
+  GuideLink,
   GuideMissReport,
   GuideProgress,
   GuideRenderer,
@@ -55,6 +57,10 @@ export interface GuideInstance {
   state(): GuideState
   getProgress(): GuideProgress | null
   resetProgress(flowKey?: string): void
+  /** 合并分支条件的求值上下文；下一次步骤切换时生效 */
+  setContext(patch: Record<string, unknown>): void
+  /** 读取当前分支条件的求值上下文（副本） */
+  getContext(): Record<string, unknown>
   /** 订阅全部事件，回调收到完整 GuideEvent（含 type 字段） */
   on(handler: GuideEventHandler): () => void
   /** 只订阅某一种事件，回调实参按契约 5.3 展开，无需自行判断 type */
@@ -101,6 +107,13 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
   let index = 0
   let active = false
   let cleaning: Array<() => void> = []
+  /** 分支条件的求值上下文，由宿主在接入时或运行中提供 */
+  let context: Record<string, unknown> = { ...(options.context ?? {}) }
+  /** 分支跳转的去向；非空时覆盖 flow.next，用于「按条件换一条流程」 */
+  let branchNext: GuideLink | null = null
+  /** 本次运行已展示的步骤次数，用于拦住互跳分支构成的死循环 */
+  let visited = 0
+  const MAX_VISITS = 500
 
   const currentRoute = (): string => options.router?.getRoute() ?? ''
 
@@ -280,7 +293,11 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
     saveProgress(reason === 'done' ? 'done' : reason === 'skipped' ? 'skipped' : 'started')
     emit({ type: 'end', flowKey: key, reason })
     emit({ type: 'change', state: snapshot() })
-    if (reason === 'done' && finished) handoff(finished)
+    const override = branchNext
+    branchNext = null
+    if (reason === 'done' && finished) {
+      handoff(override ? { ...finished, next: [override] } : finished)
+    }
   }
 
   /**
@@ -410,6 +427,12 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
 
   function show(target: number): void {
     if (!flow || !active) return
+    visited += 1
+    if (visited > MAX_VISITS) {
+      fail(new Error(`步骤切换次数超过 ${MAX_VISITS}，疑似分支互相跳转`))
+      finish('error')
+      return
+    }
     const steps = flow.steps
     if (target < 0 || target >= steps.length) {
       finish('done')
@@ -484,8 +507,41 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
     )
   }
 
+  /**
+   * 前进到下一步。
+   *
+   * 当前步骤写了 next 分支时先按上下文求值：命中 stepId 则跳到该步骤，
+   * 命中 flowKey 则结束本流程并交给另一条流程继续；未命中任何分支时按顺序前进。
+   */
   function next(): void {
     if (!active || !flow) return
+    const step = flow.steps[index]
+    const branch = step ? matchBranch(step.next, context) : null
+    if (branch) {
+      if (branch.flowKey) {
+        branchNext = {
+          flowKey: branch.flowKey,
+          ...(branch.route ? { route: branch.route } : {}),
+          ...(branch.carryState === true ? { carryState: true } : {}),
+        }
+        log(`分支命中：交接到流程 ${branch.flowKey}`)
+        finish('done')
+        return
+      }
+      if (branch.stepId) {
+        const target = flow.steps.findIndex((item) => item.id === branch.stepId)
+        if (target >= 0) {
+          log(`分支命中：跳到步骤 ${branch.stepId}`)
+          show(target)
+          return
+        }
+        log(`分支指向的步骤 ${branch.stepId} 不存在，按顺序前进`)
+      } else {
+        log('分支未指定去向，结束当前流程')
+        finish('done')
+        return
+      }
+    }
     if (index >= flow.steps.length - 1) {
       finish('done')
       return
@@ -516,6 +572,8 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
     flow = loaded
     index = 0
     active = true
+    branchNext = null
+    visited = 0
     emit({ type: 'change', state: snapshot() })
     show(0)
     return true
@@ -608,6 +666,14 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
         return null
       }
     },
+    setContext(patch: Record<string, unknown>): void {
+      context = { ...context, ...patch }
+    },
+
+    getContext(): Record<string, unknown> {
+      return { ...context }
+    },
+
     resetProgress(flowKey?: string): void {
       const key = flowKey ?? flow?.key
       if (!key) return

@@ -103,6 +103,25 @@ export interface GuideRouteMatch {
 
 export type MissPolicy = 'skip' | 'center' | 'abort'
 
+/**
+ * 步骤级分支：按宿主提供的上下文决定接下来去哪里。
+ *
+ * 各项按数组顺序求值，第一个命中的分支生效；省略 when 的项作为兜底分支。
+ * 同时省略 stepId 与 flowKey 表示结束当前流程。
+ */
+export interface GuideBranch {
+  /** 条件表达式，例如 role === 'teacher'；省略表示无条件命中 */
+  when?: string
+  /** 跳转到本流程内的步骤 id */
+  stepId?: string
+  /** 结束当前流程并交给另一条流程继续 */
+  flowKey?: string
+  /** 交给另一条流程时的目标路径；省略表示本页继续 */
+  route?: string
+  /** 交给另一条流程时是否携带当前流程的 meta */
+  carryState?: boolean
+}
+
 export interface GuideStep {
   id: string
   target?: GuideTarget
@@ -112,6 +131,8 @@ export interface GuideStep {
   advance?: GuideAdvance
   allow?: GuideAllow
   route?: GuideRouteMatch
+  /** 步骤级分支；未命中任何分支时按顺序进入下一步 */
+  next?: GuideBranch[]
   /** 锚点未命中时的处理方式，缺省 skip */
   onMiss?: MissPolicy
   meta?: Record<string, unknown>
@@ -290,6 +311,8 @@ export interface GuideInstanceOptions {
   continueWindowMs?: number
   /** 路由变化时自动续播匹配的记录，缺省 true */
   autoResume?: boolean
+  /** 分支条件的求值上下文，例如 { role: 'teacher', plan: 'pro' } */
+  context?: Record<string, unknown>
   onMiss?: (report: GuideMissReport) => void
   onError?: (error: Error) => void
 }

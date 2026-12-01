@@ -19,9 +19,9 @@ TapLu 是页面内交互式引导的运行时。将操作顺序写成一份 JSON
 
 TapLu 不包含平台侧组件：没有后台、数据库、账号体系，也不需要 Docker。引导配置的来源由接入方决定：随包提供的 `memoryStore(flow)`，或自建接口的 `httpStore('/api/guides')`。
 
-**当前状态：M4（可视化配置台）、M4b（锚点健康度排行）、M5（演示站与文档）、M6a（跨页编辑与 iframe 预览）、M6b（Vue 适配层）、M7a（只教一次）、M7b（参考后端）已跑通。** 契约见 [docs/01-契约-数据模型与API.md](docs/01-契约-数据模型与API.md)，中文用词基准见 [docs/00-术语表.md](docs/00-术语表.md)，验收记录见 [docs/02-验收-M1内核.md](docs/02-验收-M1内核.md)、[docs/03-验收-M2跨页.md](docs/03-验收-M2跨页.md)、[docs/04-验收-M3拾取器.md](docs/04-验收-M3拾取器.md)、[docs/05-验收-M4配置台.md](docs/05-验收-M4配置台.md)、[docs/06-验收-M4b锚点健康度.md](docs/06-验收-M4b锚点健康度.md)、[docs/07-验收-M5门面.md](docs/07-验收-M5门面.md)、[docs/08-验收-M6跨页与iframe.md](docs/08-验收-M6跨页与iframe.md)、[docs/09-验收-M6b-Vue适配层.md](docs/09-验收-M6b-Vue适配层.md)、[docs/10-验收-M7a只教一次.md](docs/10-验收-M7a只教一次.md)、[docs/11-验收-M7b参考后端.md](docs/11-验收-M7b参考后端.md)。当前能力：一份 JSON 加一个 `<script>` 即可在真实页面上高亮元素、显示说明、要求用户完成指定操作后才进入下一步，并在元素改版时沿候选链降级；一条引导走完可以在**下一页接着放**（`sessionStorage` 便签，30 分钟窗口）；写教程时不用手写选择器，`pickElement()` 点一下元素就把候选链采回来；配置台 `@taplu/builder` 往页面里挂一个浮动抽屉，拾取 → 填文案 → 立即预览 → 导出或粘贴导入，草稿存在本机；面板里能直接写「走完之后接着教下一页」（flow key + 路径 + 是否带上状态），跨页不再需要手改 JSON；预览走过的每一步都会记下「第几顺位命中」，面板里的**锚点健康度**把「首选已失效、只靠兜底撑着」的步骤排到最前面。对被引导页面位于**同源 iframe** 内的场景，配置台会向 iframe 注入播放器，使遮罩渲染在所在文档中，配置与预览均可用。0.1.0 之前请勿用于生产环境。
+**当前状态：M4（可视化配置台）、M4b（锚点健康度排行）、M5（演示站与文档）、M6a（跨页编辑与 iframe 预览）、M6b（Vue 适配层）、M6c（步骤级分支与 React 示例）、M7a（只教一次）、M7b（参考后端）已跑通。** 契约见 [docs/01-契约-数据模型与API.md](docs/01-契约-数据模型与API.md)，中文用词基准见 [docs/00-术语表.md](docs/00-术语表.md)，验收记录见 [docs/02-验收-M1内核.md](docs/02-验收-M1内核.md)、[docs/03-验收-M2跨页.md](docs/03-验收-M2跨页.md)、[docs/04-验收-M3拾取器.md](docs/04-验收-M3拾取器.md)、[docs/05-验收-M4配置台.md](docs/05-验收-M4配置台.md)、[docs/06-验收-M4b锚点健康度.md](docs/06-验收-M4b锚点健康度.md)、[docs/07-验收-M5门面.md](docs/07-验收-M5门面.md)、[docs/08-验收-M6跨页与iframe.md](docs/08-验收-M6跨页与iframe.md)、[docs/09-验收-M6b-Vue适配层.md](docs/09-验收-M6b-Vue适配层.md)、[docs/10-验收-M7a只教一次.md](docs/10-验收-M7a只教一次.md)、[docs/11-验收-M7b参考后端.md](docs/11-验收-M7b参考后端.md)、[docs/12-验收-M6c分支与React示例.md](docs/12-验收-M6c分支与React示例.md)。当前能力：一份 JSON 加一个 `<script>` 即可在真实页面上高亮元素、显示说明、要求用户完成指定操作后才进入下一步，并在元素改版时沿候选链降级；一条引导走完可以在**下一页接着放**（`sessionStorage` 便签，30 分钟窗口）；写教程时不用手写选择器，`pickElement()` 点一下元素就把候选链采回来；配置台 `@taplu/builder` 往页面里挂一个浮动抽屉，拾取 → 填文案 → 立即预览 → 导出或粘贴导入，草稿存在本机；面板里能直接写「走完之后接着教下一页」（flow key + 路径 + 是否带上状态），跨页不再需要手改 JSON；预览走过的每一步都会记下「第几顺位命中」，面板里的**锚点健康度**把「首选已失效、只靠兜底撑着」的步骤排到最前面。对被引导页面位于**同源 iframe** 内的场景，配置台会向 iframe 注入播放器，使遮罩渲染在所在文档中，配置与预览均可用。0.1.0 之前请勿用于生产环境。
 
-想直接看效果：`node scripts/dev-server.mjs`，打开 `http://127.0.0.1:4173/apps/demo/` —— 门面页、一条真的跨页引导（`apps/demo/tour/create.html` → `settings.html`）、配置台（`apps/demo/builder.html`）、iframe 里的配置与预览（`apps/demo/builder-frame.html`）、Vue 示例（`apps/demo-vue/`）、只教一次（`apps/demo/once.html`）、服务端记录（`apps/demo/server.html`，需先跑 `node apps/store-server/server.mjs`）、文档（`apps/demo/docs.html`）都在那里。
+想直接看效果：`node scripts/dev-server.mjs`，打开 `http://127.0.0.1:4173/apps/demo/` —— 门面页、一条真的跨页引导（`apps/demo/tour/create.html` → `settings.html`）、配置台（`apps/demo/builder.html`）、iframe 里的配置与预览（`apps/demo/builder-frame.html`）、Vue 示例（`apps/demo-vue/`）、React 示例（`apps/demo-react/`，含分支）、只教一次（`apps/demo/once.html`）、服务端记录（`apps/demo/server.html`，需先跑 `node apps/store-server/server.mjs`）、文档（`apps/demo/docs.html`）都在那里。
 
 ---
 
@@ -164,6 +164,28 @@ getGuide({ id: 'publish' })?.next()
 
 适配层只负责一件事：**将实例置于组件之外**。组件卸载时仅移除监听，引导实例仍可延续到下一页，跨页续播不受框架生命周期影响。示例见 `apps/demo-vue/`（不经过打包，浏览器直接加载 ESM 产物）。
 
+### 按条件走不同分支
+
+步骤上写 `next`，按宿主提供的上下文选一条路；条件只支持受限表达式，不执行脚本：
+
+```json
+{
+  "id": "role",
+  "content": { "title": "确认账号类型" },
+  "next": [
+    { "when": "role === 'admin'", "stepId": "admin-only" },
+    { "stepId": "teacher-only" }
+  ]
+}
+```
+
+```js
+const guide = TapLu.createGuide({ store, renderer, context: { role: 'teacher' } })
+guide.setContext({ role: 'admin' })   // 运行时切换，下一次步骤切换生效
+```
+
+命中 `stepId` 跳到该步骤，命中 `flowKey` 结束当前流程并交给另一条流程（与跨页续播同一套规则），两者都不写则结束流程；未命中任何分支时按顺序前进。可用运算符：`=== !== == != > < >= <=`、`&& || !` 与括号，取值来自上下文路径（如 `org.verified`）。示例见 `apps/demo-react/`。
+
 ### 「只教一次」怎么写
 
 ```js
@@ -250,6 +272,7 @@ if (picked) {
 | **同源 iframe 内的配置与预览**：拾取与预览都在 iframe 的文档里，播放器由配置台注入 | 已实现 |
 | **Vue 3 适配层**：`@taplu/vue` 的 `useGuide()` 把状态映射成 ref，实例在组件外，卸载不断引导 | 已实现 |
 | **只教一次**：`createLocalStore()` 把「教过没有」记在 localStorage，配 `startOnce()` 就是首次进来才教；`flow.version` 一变旧记录作废 | 已实现 |
+| **步骤级分支**：`step.next` 按上下文（`role`、`plan` 等）决定跳到哪一步、或交给另一条流程；条件为受限表达式，不执行脚本 | 已实现 |
 | **服务端记录**：`createHttpStore()` 对接六个端点；仓库内附零依赖参考后端，按用户隔离，换设备仍认得 | 已实现 |
 | 小程序 `<web-view>` 内的引导 | 契约已定 |
 | 无障碍（焦点陷落、`aria-live`、键盘操作） | 待设计 |
@@ -327,7 +350,7 @@ if (picked) {
 - [x] **M6a 跨页编辑与 iframe 预览**：配置台能写 `next`（flow key / 路径 / carryState）；`frame` 从「只能拾取」升级为「拾取 + 预览」，播放器与样式注入 iframe；跨 realm 的 `instanceof Element` 陷阱已修
 - [x] **M6b 适配层**：`@taplu/vue`（`useGuide` / `getGuide` / `disposeGuide`）+ 不打包的 Vue 示例；`vue` 与 `taplu` 双外置
 - [x] **M7a 只教一次**：`createLocalStore()`（localStorage，`flow.version` 变更即作废）+ `guide.startOnce()`；演示页 `apps/demo/once.html`
-- [ ] **M6c 生态**：React 示例、多分支 flow（等真实需求定 `when` 的形状）
+- [x] **M6c 分支与 React 示例**：`step.next` 受限条件分支（`matchBranch` / `evaluateCondition`）+ `setContext()`；React 18 示例 `apps/demo-react/`（不引入适配层，`useEffect` 订阅事件）
 - [x] **M7b 参考后端**：`apps/store-server/`（零依赖，六个端点 + 静态服务），演示页 `apps/demo/server.html`
 
 验收使用真实业务页面，而非示例页面：以「新建查分活动 → 设置 → 发布」这条实际流程跑通。
