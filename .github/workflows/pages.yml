@@ -1,0 +1,61 @@
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 构建三个包
+        run: |
+          node node_modules/vite/bin/vite.js build packages/core
+          node node_modules/typescript/bin/tsc -p packages/core/tsconfig.build.json --emitDeclarationOnly --outDir packages/core/dist
+          node node_modules/vite/bin/vite.js build packages/builder
+          node node_modules/typescript/bin/tsc -p packages/builder/tsconfig.build.json --emitDeclarationOnly --outDir packages/builder/dist
+          node node_modules/vite/bin/vite.js build packages/vue
+          node node_modules/typescript/bin/tsc -p packages/vue/tsconfig.build.json --emitDeclarationOnly --outDir packages/vue/dist
+
+      - name: 生成静态站点
+        run: node scripts/build-site.mjs
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

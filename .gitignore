@@ -23,3 +23,6 @@ pnpm-debug.log*
 
 # 本地发布凭据，绝不入库
 .npmrc
+
+# 静态站产物（由 scripts/build-site.mjs 生成，CI 里现算，不入库）
+site/
