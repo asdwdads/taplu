@@ -63,7 +63,8 @@ describe('describeTarget：候选链', () => {
 
     const target = describeTarget(element)
 
-    expect(target.candidates.at(-1)?.kind).toBe('path')
+    const last = target.candidates[target.candidates.length - 1]
+    expect(last?.kind).toBe('path')
     expect(resolveTarget(target).element).toBe(element)
   })
 
