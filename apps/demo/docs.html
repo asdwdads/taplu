@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>文档 · TapLu（踏路）</title>
+    <meta name="description" content="TapLu 接入文档：一个 <script> 或一次 npm install，用一份 JSON 描述引导流程。" />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./demo.css" />
+    <link rel="stylesheet" href="./docs.css" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="./index.html">
+        <span class="brand-mark">踏</span>
+        <span class="brand-text">TapLu<span class="brand-sub">踏路</span></span>
+      </a>
+      <nav class="top-nav">
+        <a href="./index.html#capability">能力</a>
+        <a href="./tour/create.html">演示</a>
+        <a href="./builder.html">配置台</a>
+        <a href="./docs.html" class="on">文档</a>
+        <a class="top-cta" href="./tour/create.html">看一条真实引导</a>
+      </nav>
+    </header>
+
+    <div class="docs">
+      <nav class="docs-nav">
+        <h3>目录</h3>
+        <a href="#start">快速接入</a>
+        <a href="#model">一份 JSON 长什么样</a>
+        <a href="#target">元素定位：候选链</a>
+        <a href="#play">播放控制</a>
+        <a href="#cross">跨页续播</a>
+        <a href="#builder">配置台</a>
+        <a href="#health">锚点健康度</a>
+        <a href="#store">自己实现 store</a>
+        <a href="#fallback">出错时的行为</a>
+        <a href="#faq">常见问题</a>
+      </nav>
+
+      <article class="docs-body">
+        <h1>接入文档</h1>
+        <p>TapLu 是库，不是平台：没有服务端、没有账号体系，一份 JSON 描述「讲哪几步、讲什么、什么时候往下走」，剩下的事它在页面里做完。</p>
+
+        <h2 id="start">快速接入</h2>
+        <p>两种产物形态，能力完全一致，挑一种即可。</p>
+        <h3>方式一：一个 <code>&lt;script&gt;</code>（不改构建）</h3>
+        <pre><code>&lt;link rel="stylesheet" href="https://unpkg.com/taplu/dist/taplu.css"&gt;
+&lt;script src="https://unpkg.com/taplu/dist/taplu.iife.js"&gt;&lt;/script&gt;
+&lt;script&gt;
+  const flow = await (await fetch('/guides/publish.json')).json()
+  const guide = TapLu.createGuide({
+    store: TapLu.createSessionStore({ flows: [flow] }),
+    renderer: TapLu.driverRenderer(),
+    router: TapLu.createBrowserRouter(),
+  })
+  guide.start('publish')   // 也可以不传：会先看有没有上一页留下的便签
+&lt;/script&gt;</code></pre>
+        <h3>方式二：npm（Vue / React / 任何打包器）</h3>
+        <pre><code>pnpm add taplu
+
+import { createGuide, driverRenderer, createSessionStore } from 'taplu'
+import 'taplu/style.css'</code></pre>
+        <div class="docs-note">
+          框架里接的时候，别把实例存在组件里：引导天然跨页，组件卸载会带走状态。实例挂在模块作用域或你自己的全局控制器上，组件只负责在 <code>onMounted</code> 里转发事件。
+        </div>
+
+        <h2 id="model">一份 JSON 长什么样</h2>
+        <pre><code>{
+  "schemaVersion": 1,
+  "key": "publish",
+  "version": 3,
+  "name": "发布一条查分",
+  "steps": [
+    {
+      "id": "upload",
+      "placement": "bottom",
+      "target": {
+        "candidates": [
+          { "kind": "attr", "expr": "data-guide=\"upload\"", "weight": 100 },
+          { "kind": "id",   "expr": "upload",              "weight": 80 }
+        ]
+      },
+      "content": {
+        "title": "第一步：把名单传上来",
+        "body": "支持 xls / xlsx / csv，第一行当表头。",
+        "blocks": [{ "type": "image", "src": "/img/upload.png" }]
+      },
+      "highlight": { "padding": 6, "radius": 12 },
+      "advance": { "mode": "action", "action": { "event": "click", "timeoutMs": 12000, "onTimeout": "hint" } },
+      "allow": { "clickOutside": "block", "previous": true, "close": true }
+    }
+  ]
+}</code></pre>
+        <table>
+          <thead>
+            <tr><th>字段</th><th>作用</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>steps[].target</code></td><td>要高亮的元素；不写就是一张居中的说明卡</td></tr>
+            <tr><td><code>placement</code></td><td>气泡位置：<code>auto</code> / <code>top</code> / <code>right</code> / <code>bottom</code> / <code>left</code></td></tr>
+            <tr><td><code>content.blocks</code></td><td>介绍框里追加的块：<code>text</code> / <code>image</code> / <code>video</code> / <code>html</code>（<code>html</code> 要显式开 <code>allowHtml</code>）</td></tr>
+            <tr><td><code>highlight</code></td><td>遮罩浓度、内边距、圆角、是否自动滚动到可见</td></tr>
+            <tr><td><code>advance</code></td><td><code>click</code>（点下一步）或 <code>action</code>（等用户真的操作）或 <code>auto</code>（计时）</td></tr>
+            <tr><td><code>allow</code></td><td>不许跳过 / 不许上一步 / 点外面忽略·跳过·拦下 / 不许关闭</td></tr>
+            <tr><td><code>onMiss</code></td><td>目标找不到时：<code>skip</code> 跳过、<code>center</code> 改成居中卡、<code>abort</code> 中止</td></tr>
+          </tbody>
+        </table>
+
+        <h2 id="target">元素定位：候选链</h2>
+        <p>一步可以带一整套候选选择器，按 <code>weight</code> 从高到低试，第一个命中的就用——这就是「页面改版不炸」的来源。</p>
+        <table>
+          <thead>
+            <tr><th>kind</th><th>expr 示例</th><th>默认权重</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>attr</code></td><td><code>data-guide="upload"</code></td><td>100</td></tr>
+            <tr><td><code>id</code></td><td><code>upload</code></td><td>80</td></tr>
+            <tr><td><code>name</code></td><td><code>studentName</code></td><td>70</td></tr>
+            <tr><td><code>text</code></td><td><code>下一步：设置查询</code></td><td>60</td></tr>
+            <tr><td><code>path</code></td><td><code>#panel &gt; div:nth-of-type(2)</code></td><td>30</td></tr>
+            <tr><td><code>css</code></td><td><code>.drop</code></td><td>25</td></tr>
+          </tbody>
+        </table>
+        <p>候选链可以用配置台的「拾取元素」自动生成；手写也没问题，但建议至少给关键元素加一个 <code>data-guide</code> 属性——它是最稳的一档。</p>
+
+        <h2 id="play">播放控制</h2>
+        <pre><code>const guide = TapLu.createGuide({ store, renderer, router })
+
+guide.start('publish')      // 从头放
+guide.start()               // 有便签就接着放，没有就报错
+guide.resume()              // 只看便签，返回 Promise&lt;boolean&gt;
+guide.pending()             // 当前便签（还没消费掉的话）
+guide.next() / prev() / skipStep() / skip() / stop() / destroy()
+
+guide.on('step', (state, resolved) =&gt; {})   // 也有 guide.on(handler) 的简写
+guide.on('end', ({ flowKey, reason }) =&gt; {})</code></pre>
+        <p>事件有 <code>change</code> / <code>step</code> / <code>miss</code> / <code>hit</code> / <code>end</code> / <code>error</code>，<code>on</code> 返回退订函数。</p>
+
+        <h2 id="cross">跨页续播</h2>
+        <p>一条线跨多个页面时，在 flow 末尾写 <code>next</code>：</p>
+        <pre><code>"next": [{ "flowKey": "publish-2", "route": "/admin/settings" }]</code></pre>
+        <ul>
+          <li>只有整条 flow 正常走完（<code>reason === 'done'</code>）才会留下便签；中途关掉不留。</li>
+          <li>便签存 <code>sessionStorage</code>，一次性消费，默认 30 分钟内有效。</li>
+          <li><code>route</code> 不写＝任意页；写 <code>/a/*</code>＝前缀匹配；其余按路径精确匹配（不看查询串与锚点）。</li>
+        </ul>
+
+        <h2 id="builder">配置台</h2>
+        <p>不想手写 JSON 时，把配置台挂到自己的页面上：点「拾取元素」→ 点页面元素 → 填两句话 → 预览 → 导出。</p>
+        <pre><code>&lt;link rel="stylesheet" href="https://unpkg.com/taplu/dist/taplu.css"&gt;
+&lt;link rel="stylesheet" href="https://unpkg.com/@taplu/builder/dist/builder.css"&gt;
+&lt;script src="https://unpkg.com/taplu/dist/taplu.iife.js"&gt;&lt;/script&gt;
+&lt;script src="https://unpkg.com/@taplu/builder/dist/builder.iife.js"&gt;&lt;/script&gt;
+&lt;script&gt;
+  TapLuBuilder.createBuilder({ name: '发布一条查分', key: 'publish' })
+&lt;/script&gt;</code></pre>
+        <p>配置台是注入到页面里的抽屉，不是 iframe——因为遮罩与气泡必须画在同一个 document 上。草稿自动存 <code>localStorage</code>，<code>onExport</code> 里可以直接 POST 到自己的后端。</p>
+
+        <h2 id="health">锚点健康度</h2>
+        <p>首选选择器失效、靠后备撑着的时候，用户看不出来，但你该知道。播放器会把每次命中的顺位报上来：</p>
+        <pre><code>import { summarizeHits } from 'taplu'
+
+const rows = summarizeHits(reports, { onlyRisky: true })
+// [{ flowKey, stepId, samples, fresh, degraded, missed, worstLevel, lastAt }]</code></pre>
+        <p>风险排序：落空最重，其次是靠兜底，最后才是「首选命中但顺位靠后」。<code>worstLevel</code> 一旦出现过落空就固定为 <code>-1</code>，不会被后来的成功洗白。</p>
+
+        <h2 id="store">自己实现 store</h2>
+        <p>播放器只认四个方法，存哪儿由你决定：</p>
+        <pre><code>interface GuideStore {
+  loadFlow(key: string): GuideFlow | null | Promise&lt;GuideFlow | null&gt;
+  getProgress(key: string): GuideProgress | null | Promise&lt;GuideProgress | null&gt;
+  saveProgress(progress: GuideProgress): void | Promise&lt;void&gt;
+  reportMiss?(report: GuideMissReport): void | Promise&lt;void&gt;
+  reportHit?(report: GuideHitReport): void | Promise&lt;void&gt;
+}</code></pre>
+        <p>内置三种：<code>createMemoryStore</code>（调试）、<code>createSessionStore</code>（默认推荐）、<code>createHttpStore</code>（走后端，端点见契约文档）。要「只在第一次弹」就接自己的 store，按 <code>GuideProgress.status</code> 判断。</p>
+
+        <h2 id="fallback">出错时的行为</h2>
+        <ul>
+          <li>元素找不到：按 <code>onMiss</code> 处理，默认跳过；不会卡住页面。</li>
+          <li>引导内部异常：只 <code>console.warn</code> 并通过 <code>onError</code> 上报，不抛到宿主。</li>
+          <li>JSON 坏了：当作没有引导，页面照常能用。</li>
+          <li>同一页只允许一条 flow 在跑，避免两条引导抢同一个遮罩。</li>
+        </ul>
+
+        <h2 id="faq">常见问题</h2>
+        <h3>能放在 iframe 里吗？</h3>
+        <p>播放器要在目标元素所在的 document 里画遮罩，所以引导必须和在同一个文档里跑。若你的产品本身是 iframe 套壳（比如小程序 web-view），在 iframe 内部引入 TapLu 即可。</p>
+        <h3>体积多大？</h3>
+        <p>内核 IIFE 约 26 KB gzip（已含渲染层），配置台约 6 KB gzip，两者可选装。</p>
+        <h3>许可证？</h3>
+        <p>Apache-2.0，商用没问题；渲染层用 driver.js（MIT），已打进产物，不额外引入 AGPL 依赖。</p>
+        <h3>和 Usertour 这类平台什么关系？</h3>
+        <p>它们是 SaaS 或需要自托管一整套服务的平台；TapLu 只做前端库这一层，选它是为了「不加部署、不加账号、不加月费」。</p>
+      </article>
+    </div>
+
+    <footer class="foot">
+      <span>TapLu（踏路） · Apache-2.0 · 作者 沁航</span>
+      <span class="foot-links">
+        <a href="./index.html">首页</a>
+        <a href="./tour/create.html">演示</a>
+        <a href="./builder.html">配置台</a>
+        <a href="../playground/index.html">验收台</a>
+      </span>
+    </footer>
+  </body>
+</html>

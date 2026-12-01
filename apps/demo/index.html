@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TapLu 踏路 · 一个包 + 一份 JSON 的交互式引导</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="demo.css" />
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="./index.html">
+      <span class="brand-mark">踏</span>
+      <span class="brand-text">TapLu<span class="brand-sub">踏路</span></span>
+    </a>
+    <nav class="top-nav">
+      <a href="#capability">能力</a>
+      <a href="#code">接入</a>
+      <a href="./tour/create.html">看一条真实引导</a>
+      <a href="./docs.html">文档</a>
+      <a class="top-cta" href="./builder.html">打开配置台</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <p class="eyebrow">交互式引导 · 开源 · 零部署</p>
+      <h1>库的部署成本，<br />平台的能力边界。</h1>
+      <p class="lede">
+        一个 JS 包加一份 JSON，在你的网页上跑交互式引导：高亮元素、遮住其余区域、弹出解说、要求用户真的点对地方再继续。
+        不做 SaaS、不装浏览器扩展、不需要另起一个服务。
+      </p>
+      <div class="hero-actions">
+        <a class="btn primary" href="./tour/create.html">看一条真实引导</a>
+        <a class="btn" href="./builder.html">在页面上点两下，自己写一条</a>
+      </div>
+      <ul class="hero-facts">
+        <li><strong>25.9 KB</strong> gzip，零运行时依赖</li>
+        <li><strong>3 种产物</strong> ESM / CJS / IIFE</li>
+        <li><strong>1 个 <code>&lt;script&gt;</code></strong> 就能用</li>
+      </ul>
+    </section>
+
+    <section class="capability" id="capability">
+      <h2>它能做到什么</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>高亮 + 遮罩</h3>
+          <p>把要讲的那块挖出来，其余区域压暗；可配颜色、内边距、圆角、呼吸动画。遮罩的点击行为分三档：忽略、点一下跳过、拦下来必须点目标。</p>
+        </article>
+        <article class="card">
+          <h3>介绍框</h3>
+          <p>标题、正文，以及文字 / 图片 / 视频 / 富文本四种块。位置可自动，也可以钉在上、下、左、右、居中。</p>
+        </article>
+        <article class="card">
+          <h3>必须真的操作</h3>
+          <p>监听目标元素上的点击、输入、变化或路由跳转，用户真做了才走下一步；超时可跳过、可中止，也可以只提醒一次再等。</p>
+        </article>
+        <article class="card">
+          <h3>元素改版不炸</h3>
+          <p>每个目标是一串候选（<code>data-guide</code> → id → name → 文案 → 结构路径），逐级降级；全落空时按策略跳过或居中，绝不把宿主页面搞白。</p>
+        </article>
+        <article class="card">
+          <h3>跨页续播</h3>
+          <p>一条引导走完这一页，下一页自己接上；便签存在 <code>sessionStorage</code>，30 分钟窗口，用过即清。</p>
+        </article>
+        <article class="card">
+          <h3>锚点健康度</h3>
+          <p>每步都记「这次是第几顺位命中的」。首选失效、只靠兜底撑住的步骤会排到最前面——页面看不出来，数据看得出来。</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="code" id="code">
+      <h2>两种接入方式</h2>
+      <div class="code-grid">
+        <div class="code-card">
+          <h3>任何页面：两个标签</h3>
+          <pre><code>&lt;link rel="stylesheet" href="https://unpkg.com/taplu/dist/taplu.css"&gt;
+&lt;script src="https://unpkg.com/taplu/dist/taplu.iife.js"&gt;&lt;/script&gt;
+&lt;script&gt;
+  const flow = await (await fetch('/guides/publish.json')).json()
+  const guide = TapLu.createGuide({
+    store: TapLu.createMemoryStore({ flows: [flow] }),
+    renderer: TapLu.driverRenderer(),
+  })
+  guide.start(flow.key)
+&lt;/script&gt;</code></pre>
+        </div>
+        <div class="code-card">
+          <h3>打包器里：按需引入</h3>
+          <pre><code>import { createGuide, driverRenderer, createSessionStore } from 'taplu'
+
+const guide = createGuide({
+  store: createSessionStore({ flows }),
+  renderer: driverRenderer({ allowHtml: true }),
+  router: TapLu.createBrowserRouter(),
+})
+
+guide.on('step', (state, resolved) =&gt; { /* 自己的埋点 */ })
+guide.start()</code></pre>
+        </div>
+      </div>
+      <p class="code-note">
+        引导配置是纯 JSON：换文案不用改代码，撤掉引导对象也不会在页面里留下任何东西。
+      </p>
+    </section>
+
+    <section class="compare">
+      <h2>为什么不直接用现成的</h2>
+      <table>
+        <thead>
+          <tr><th>做法</th><th>代价</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>商业平台（Userflow、Appcues…）</td><td>按 MAU 计费，数据在别人机器上，接入要嵌第三方脚本</td></tr>
+          <tr><td>开源平台（自托管）</td><td>要 Docker、要库、要账号体系；换来一堆这个项目不需要的功能</td></tr>
+          <tr><td>前端库（driver.js、Intro.js、Shepherd）</td><td>只管当前页已有的元素，跨页就断；元素改版就找不到，报错还得自己兜</td></tr>
+        </tbody>
+      </table>
+      <p class="compare-note">
+        TapLu 把 driver.js 放在渲染层后面：遮罩、气泡、自动滚动这些最难调的部分用它，
+        编排、跨页、进度、候选链自愈、锚点健康度自己做。
+      </p>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>TapLu 踏路 · Apache-2.0</span>
+    <span class="foot-links">
+      <a href="./tour/create.html">演示</a>
+      <a href="./builder.html">配置台</a>
+      <a href="../playground/index.html">验收台</a>
+    </span>
+  </footer>
+
+  <script>
+    // 首页只需要把「第一次来」的信号交给演示页，演示页自己决定要不要自动播
+    document.querySelectorAll('a[href*="tour/create"]').forEach((a) => {
+      a.addEventListener('click', () => {
+        try {
+          sessionStorage.setItem('taplu:demo:autoplay', '1')
+        } catch {
+          /* 无痕模式：不自动播也没关系 */
+        }
+      })
+    })
+  </script>
+</body>
+</html>

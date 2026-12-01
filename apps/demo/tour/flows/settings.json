@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "key": "demo-publish-2",
+  "version": 1,
+  "name": "发布一条查分活动 · 第 2 页：设置与发布",
+  "steps": [
+    {
+      "id": "draft-first",
+      "placement": "right",
+      "target": {
+        "candidates": [
+          { "kind": "attr", "expr": "data-guide=\"rail\"", "weight": 100 },
+          { "kind": "css", "expr": ".settings-grid .card", "weight": 40 }
+        ],
+        "snapshot": "查询与安全 设置区"
+      },
+      "content": {
+        "title": "改设置不会动线上那条",
+        "body": "活动一旦发布，改设置只写进草稿；家长那边仍然看到上一个已发布的版本。等确认没问题，再点一次「发布修改」。",
+        "highlight": {
+          "padding": 8,
+          "radius": 14
+        },
+        "allow": {
+          "clickOutside": "skip"
+        }
+      }
+    },
+    {
+      "id": "publish",
+      "placement": "top",
+      "target": {
+        "candidates": [
+          { "kind": "attr", "expr": "data-guide=\"publish\"", "weight": 100 },
+          { "kind": "id", "expr": "publish", "weight": 80 },
+          { "kind": "text", "expr": "发布", "weight": 60 }
+        ],
+        "expect": {
+          "tag": "button"
+        }
+      },
+      "content": {
+        "title": "最后一步：发布",
+        "body": "点下去之后，活动才有可分享的查询链接与二维码。点一下试试——引导会在这一下之后自己收起来。"
+      },
+      "advance": {
+        "mode": "action",
+        "action": {
+          "event": "click",
+          "timeoutMs": 15000,
+          "onTimeout": "hint"
+        }
+      },
+      "allow": {
+        "clickOutside": "block",
+        "previous": true,
+        "close": true
+      }
+    }
+  ]
+}
