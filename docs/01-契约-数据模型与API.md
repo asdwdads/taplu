@@ -484,6 +484,43 @@ import { createGuide, createMemoryStore, driverRenderer } from 'taplu'
 const { createGuide, createMemoryStore, driverRenderer } = require('taplu')
 ```
 
+### 5.5 适配层：`@taplu/vue`
+
+适配层不是第二套内核。它只做一件事：把**同一条引导的唯一实例**和**组件生命周期**接上。
+
+```ts
+import { getGuide, useGuide, disposeGuide } from '@taplu/vue'
+
+// 组件里
+const { active, index, total, step, start, next, prev, stop } = useGuide({
+  id: 'publish',        // 缓存键，同一条引导在所有页面共用这个 id（缺省 'default'）
+  store, renderer,      // 与 createGuide 的参数一致
+  autoResume: true,     // 挂载时若有跨页便签就续上，缺省 true
+})
+
+// 组件外（路由守卫、全局命令条）
+getGuide({ id: 'publish' })?.next()
+```
+
+三层职责固定：
+
+| 层 | 谁 | 生命周期 |
+| --- | --- | --- |
+| 内核 | `createGuide()`（`taplu`） | 由调用方 create/destroy |
+| 实例登记 | `@taplu/vue` 的模块级 `registry`（按 `id` 缓存） | 跨路由存活，只有 `disposeGuide(id)` 才销毁 |
+| 组件绑定 | `useGuide()` | `onMounted` 挂监听、`onBeforeUnmount` **只摘监听** |
+
+规则：
+
+1. **`useGuide` 从不 `destroy` 实例**。组件卸载只是不再更新 ref——引导本身还在等下一页，
+   跨页续播因此不会被 React/Vue 的生命周期切断。
+2. **同 `id` 必得同实例**。状态用 `shallowRef` + `guide.state()` 兜底初值，所以后挂载的
+   组件看到的是真实进度，不是从第 1 步重来。
+3. **SSR 安全**：`typeof window === 'undefined'` 时 `getGuide()` 返回 `null`，hook 返回
+   全部为空的 refs 与空操作函数，不抛错。
+4. **`vue` 是 peerDependency**，不进包体；IIFE 形态下需要页面先有全局 `Vue` 与 `TapLu`
+   （产物把两者都外置了，`vue.iife.js` 只有 1.6 KB）。
+
 ---
 
 ## 6. Renderer 适配器契约
@@ -745,3 +782,6 @@ core 的构建产物：
 - **2026-12-01（M6a）**：iframe 内预览走「注入播放器到 iframe 自己的文档」，不在宿主里代理。理由是 driver.js 只能操作它所在的 document，任何「在宿主画、往 iframe 投」的方案都做不到遮罩挖洞。
 - **2026-12-01（M6a）**：注入时 JS 与 CSS 必须成对注入。只注入 JS 时气泡被遮罩 SVG 挡住，表现为「点不动」，排查成本高。
 - **2026-12-01（M6a）**：拾取器判定元素一律用 `doc.defaultView.Element`，不用宿主 `instanceof`。理由是跨 realm 的实例判定恒假，症状是「点击被吞掉但不报错」。
+- **2026-12-01（M6b）**：适配层只做薄转发，Vue 的生命周期只用来**挂/摘监听**，不持有引导实例。理由是跨页续播必须活过组件卸载；把实例放进组件状态是这类方案最常见的断法。
+- **2026-12-01（M6b）**：实例按 `id` 缓存在模块级 `registry`，`disposeGuide()` 才销毁。理由是同一条新手引导会横跨多个路由，每个都 `createGuide` 会得到互不相认的多份进度。
+- **2026-12-01（M6b）**：`vue` 走 peerDependency 且 IIFE 外置。理由是打第二份 Vue 进包会与宿主那份运行时打架（不同副本的 `ref` 互相不认识）。

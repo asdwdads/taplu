@@ -134,6 +134,55 @@ if (builderIife) {
   }
 }
 
+// 第三个产物：@taplu/vue 把 taplu 与 vue 都外部化（全局 TapLu + Vue），
+// 验它同样是验「前置依赖是硬约束」这件事。
+const VUE_DIST = resolve('packages/vue/dist')
+
+for (const file of ['vue.mjs', 'vue.cjs', 'vue.iife.js']) {
+  let size = -1
+  try {
+    size = statSync(resolve(VUE_DIST, file)).size
+  } catch {
+    /* 缺失 */
+  }
+  if (size < 0) failures.push(`缺少产物：packages/vue/dist/${file}`)
+  else if (size < 50) failures.push(`产物过小（${size}B），疑似空壳：packages/vue/dist/${file}`)
+  else oks.push(`vue/${file}  ${(size / 1024).toFixed(1)} KB`)
+}
+
+let vueIife = ''
+try {
+  vueIife = readFileSync(resolve(VUE_DIST, 'vue.iife.js'), 'utf8')
+} catch {
+  /* 上面已经记过缺失 */
+}
+
+if (vueIife) {
+  const sandbox = { window: {}, console, globalThis: {} }
+  sandbox.window = sandbox
+  if (coreGlobal) sandbox.TapLu = coreGlobal
+  // 适配层只在函数体里用 vue 的 API，加载阶段有个同形状的占位就够了
+  sandbox.Vue = {
+    computed: () => ({ value: undefined }),
+    shallowRef: (value) => ({ value }),
+    getCurrentInstance: () => null,
+    onMounted: () => undefined,
+    onBeforeUnmount: () => undefined,
+  }
+  try {
+    vm.runInNewContext(vueIife, sandbox, { timeout: 5000 })
+    const v = sandbox.TapLuVue || sandbox.window?.TapLuVue
+    if (!v) failures.push('vue IIFE 执行后没有挂上全局 TapLuVue')
+    else if (typeof v.useGuide !== 'function') failures.push('全局 TapLuVue.useGuide 不是一个函数')
+    else oks.push('全局 TapLuVue 可用（taplu 与 vue 都走外置全局）')
+  } catch (e) {
+    failures.push(`vue IIFE 在纯净上下文执行失败：${e.message}`)
+  }
+  if (hasModuleSyntax(vueIife)) {
+    failures.push('vue IIFE 里出现 import/require —— 除 taplu 与 vue 外的依赖都必须打进来')
+  }
+}
+
 console.log('\nTapLu 产物校验')
 console.log('─'.repeat(50))
 for (const line of oks) console.log('  ✓ ' + line)

@@ -39,10 +39,20 @@ export default tseslint.config(
   {
     // 验收台是浏览器里跑的裸脚本（走 <script>，不是模块），要给它浏览器全局
     files: ['apps/**/*.js'],
+    ignores: ['apps/demo-vue/**'],
     languageOptions: {
       globals: { ...globals.browser },
       ecmaVersion: 'latest',
       sourceType: 'script',
+    },
+  },
+  {
+    // Vue 示例走 importmap 的 ESM：它真的是模块，只是没经过打包
+    files: ['apps/demo-vue/**/*.js'],
+    languageOptions: {
+      globals: { ...globals.browser },
+      ecmaVersion: 'latest',
+      sourceType: 'module',
     },
   },
 )

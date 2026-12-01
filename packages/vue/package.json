@@ -1,0 +1,41 @@
+{
+  "name": "@taplu/vue",
+  "version": "0.1.0-dev.0",
+  "description": "TapLu 的 Vue 3 适配层：useGuide() 把引导状态映射成 ref，卸载只摘监听不销毁实例",
+  "type": "module",
+  "license": "Apache-2.0",
+  "author": "沁航",
+  "sideEffects": false,
+  "main": "./dist/vue.cjs",
+  "module": "./dist/vue.mjs",
+  "types": "./dist/index.d.ts",
+  "unpkg": "./dist/vue.iife.js",
+  "jsdelivr": "./dist/vue.iife.js",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/vue.mjs",
+      "require": "./dist/vue.cjs"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "keywords": [
+    "product-tour",
+    "onboarding",
+    "guide",
+    "walkthrough",
+    "vue",
+    "vue3"
+  ],
+  "peerDependencies": {
+    "vue": ">=3.2.0"
+  },
+  "dependencies": {
+    "taplu": "workspace:*"
+  },
+  "devDependencies": {
+    "vue": "^3.5.13"
+  }
+}

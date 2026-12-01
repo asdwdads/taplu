@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TapLu × Vue · 示例</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/packages/core/dist/taplu.css" />
+    <link rel="stylesheet" href="./vue-demo.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "vue": "/node_modules/vue/dist/vue.esm-browser.prod.js",
+          "taplu": "/packages/core/dist/taplu.mjs",
+          "@taplu/vue": "/packages/vue/dist/vue.mjs"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
