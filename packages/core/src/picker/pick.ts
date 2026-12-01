@@ -79,6 +79,12 @@ export function pickElement(options: PickModeOptions = {}): Promise<PickedElemen
 
   ensureStyle(doc)
 
+  // 跨 realm 陷阱：iframe 里的元素不是宿主 realm 的 Element 实例，
+  // 直接用 `instanceof Element` 会全部判 false（拾取器会静默失效）。
+  const ElementOfDoc = (doc.defaultView?.Element ?? Element) as typeof Element
+  const asElement = (node: EventTarget | null): Element | null =>
+    node && node instanceof ElementOfDoc ? (node as Element) : null
+
   const box = doc.createElement('div')
   box.setAttribute('data-taplu-picker', 'box')
   const hint = doc.createElement('div')
@@ -101,7 +107,7 @@ export function pickElement(options: PickModeOptions = {}): Promise<PickedElemen
   doc.documentElement.style.cursor = 'crosshair'
 
   const isOwn = (node: EventTarget | null): boolean =>
-    node instanceof Element && node.closest('[data-taplu-picker]') !== null
+    asElement(node)?.closest('[data-taplu-picker]') !== null
 
   const place = (target: Element | null): void => {
     if (!target) {
@@ -120,7 +126,7 @@ export function pickElement(options: PickModeOptions = {}): Promise<PickedElemen
 
   const onMove = (event: MouseEvent): void => {
     if (isOwn(event.target)) return
-    const target = event.target instanceof Element ? event.target : null
+    const target = asElement(event.target)
     if (target === hovered) return
     hovered = target
     place(target)
@@ -134,7 +140,7 @@ export function pickElement(options: PickModeOptions = {}): Promise<PickedElemen
     // 采集阶段绝不能真的点下去：删除按钮、提交表单都会立刻生效
     event.preventDefault()
     event.stopPropagation()
-    const raw = event.target instanceof Element ? event.target : hovered
+    const raw = asElement(event.target) ?? hovered
     if (!raw) return
     // 按住 Alt 时不做提升：想要的就是这一刻点到的这个节点
     const target = resolvePickTarget(raw, { escalate: !event.altKey })

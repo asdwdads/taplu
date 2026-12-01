@@ -20,7 +20,7 @@ export interface PanelCore {
   update(index: number, patch: Partial<GuideStep>): void
   move(index: number, delta: number): void
   remove(index: number): void
-  setMeta(patch: { key?: string; name?: string }): void
+  setMeta(patch: { key?: string; name?: string; nextFlowKey?: string; nextRoute?: string; nextCarry?: boolean }): void
   addCentered(): void
   exportJson(): string
   importJson(text: string): string | null
@@ -129,7 +129,29 @@ export function createPanel(core: PanelCore): Panel {
   const keyInput = mk('input', 'tb-input')
   keyInput.placeholder = 'flow key'
   keyInput.addEventListener('input', () => core.setMeta({ key: keyInput.value }))
-  meta.append(fieldRow('引导名称', nameInput), fieldRow('flow key', keyInput, '同一页面有两条引导时用来区分'))
+  const nextFlowInput = mk('input', 'tb-input')
+  nextFlowInput.placeholder = '下一页的 flow key'
+  nextFlowInput.addEventListener('input', () => core.setMeta({ nextFlowKey: nextFlowInput.value }))
+  const nextRouteInput = mk('input', 'tb-input')
+  nextRouteInput.placeholder = '例如 /next/settings.html'
+  nextRouteInput.addEventListener('input', () => core.setMeta({ nextRoute: nextRouteInput.value }))
+  const nextCarry = mk('input')
+  nextCarry.type = 'checkbox'
+  nextCarry.addEventListener('change', () => core.setMeta({ nextCarry: nextCarry.checked }))
+  const nextBox = mk('div', 'tb-next')
+  const nextHead = mk('label', 'tb-check')
+  nextHead.append(nextCarry, mk('span', undefined, '带上本页状态（carryState）'))
+  nextBox.append(
+    mk('span', 'tb-next-title', '走完之后接着教下一页'),
+    fieldRow('下一页 flow key', nextFlowInput, '留空＝到此结束'),
+    fieldRow('下一页路径', nextRouteInput, '留空＝就在本页接着放'),
+    nextHead,
+  )
+  meta.append(
+    fieldRow('引导名称', nameInput),
+    fieldRow('flow key', keyInput, '同一页面有两条引导时用来区分'),
+    nextBox,
+  )
 
   const actions = mk('div', 'tb-actions')
   const mkAction = (label: string, op: string, primary = false): HTMLButtonElement => {
@@ -190,7 +212,6 @@ export function createPanel(core: PanelCore): Panel {
     if (core.draft.steps.length === 0) {
       const empty = mk('li', 'tb-empty', '还没有步骤。点「拾取元素」从页面上选，或「居中卡片」加一个纯文字步骤。')
       list.append(empty)
-      return
     }
     core.draft.steps.forEach((step, index) => {
       const item = mk('li', index === core.selected ? 'tb-item on' : 'tb-item')
@@ -220,6 +241,12 @@ export function createPanel(core: PanelCore): Panel {
       item.append(main, ops)
       list.append(item)
     })
+
+    const link = core.draft.next
+    if (link?.flowKey) {
+      const where = link.route ? `到 ${link.route}` : '在本页'
+      list.append(mk('li', 'tb-next-hint', `走完这几步 → ${where}接着放「${link.flowKey}」`))
+    }
   }
 
   const renderForm = (): void => {
@@ -406,6 +433,10 @@ export function createPanel(core: PanelCore): Panel {
   const renderMeta = (): void => {
     if (document.activeElement !== nameInput) nameInput.value = core.draft.name
     if (document.activeElement !== keyInput) keyInput.value = core.draft.key
+    const link = core.draft.next
+    if (document.activeElement !== nextFlowInput) nextFlowInput.value = link?.flowKey ?? ''
+    if (document.activeElement !== nextRouteInput) nextRouteInput.value = link?.route ?? ''
+    nextCarry.checked = link?.carryState === true
   }
 
   const touch = (): void => {

@@ -20,6 +20,7 @@ import {
   fromFlow,
   moveStep,
   removeStep,
+  setNext,
   toFlow,
   updateStep,
   type BuilderDraft,
@@ -36,8 +37,20 @@ import { createPanel, type PanelCore } from './panel'
 export interface BuilderOptions {
   /** 面板挂到哪个元素里，缺省挂到 body（固定右侧抽屉） */
   mount?: Element | string | null
-  /** 同源 iframe：拾取在 iframe 的文档里进行（预览仍然在宿主文档，见 README） */
+  /**
+   * 同源 iframe：拾取与预览都在 iframe 的文档里进行。
+   * 预览需要往 iframe 里注入一份播放器（driver.js 只画自己所在的 document），
+   * 注入的脚本地址见 `playerUrl`。
+   */
   frame?: HTMLIFrameElement | null
+  /**
+   * iframe 预览要注入的 `taplu.iife.js` 地址。缺省会去宿主页面的 `<script src>` 里认。
+   */
+  playerUrl?: string
+  /**
+   * 配套的 `taplu.css`（遮罩与气泡的样式）。缺省从 `playerUrl` 推出来。
+   */
+  playerCssUrl?: string
   /** 草稿持久化的键，传 null 关闭持久化；缺省 `taplu:builder:draft` */
   storageKey?: string | null
   name?: string
@@ -112,6 +125,72 @@ function readStorage(key: string | null): StoredDraft | null {
 }
 
 type HitReport = GuideHitReport | GuideMissReport
+
+/** 注入到 iframe 里那份 TapLu 的最小接口 */
+interface PlayerApi {
+  createGuide: typeof createGuide
+  driverRenderer: typeof driverRenderer
+}
+
+/**
+ * 拿到 iframe 里的 TapLu：有就复用，没有就注入。
+ *
+ * 为什么要注入：driver.js 只会在**它自己所在的那个 document** 上画遮罩与气泡，
+ * 宿主里创建的实例画不到 iframe 里面去。所以 iframe 预览必须让代码在 iframe 的
+ * realm 里跑一遍 —— 这也是「同源 iframe 一等公民」的实际含义。
+ */
+async function ensurePlayer(
+  frame: HTMLIFrameElement,
+  url?: string,
+  cssUrl?: string,
+): Promise<PlayerApi> {
+  const win = frame.contentWindow as (Window & { TapLu?: PlayerApi }) | null
+  const doc = frame.contentDocument
+  if (!win || !doc) throw new Error('拿不到 iframe 的文档（跨域，或者还没加载完）')
+  if (win.TapLu && typeof win.TapLu.createGuide === 'function') return win.TapLu
+
+  const src = url ?? guessPlayerUrl()
+  if (!src) throw new Error('没找到 taplu.iife.js 的地址，请给 createBuilder 传 playerUrl')
+
+  // 样式也得注进去：没有 driver 的 css，气泡没有层级，会被遮罩盖住点不到
+  const cssHref = cssUrl ?? deriveCssUrl(src)
+  if (cssHref) {
+    const link = doc.createElement('link')
+    link.rel = 'stylesheet'
+    link.href = new URL(cssHref, document.baseURI).href
+    doc.head.append(link)
+  }
+
+  const absolute = new URL(src, document.baseURI).href
+  await new Promise<void>((resolve, reject) => {
+    const el = doc.createElement('script')
+    el.src = absolute
+    el.onload = () => resolve()
+    el.onerror = () => reject(new Error(`注入失败：${absolute}`))
+    doc.head.append(el)
+  })
+
+  if (!win.TapLu || typeof win.TapLu.createGuide !== 'function') {
+    throw new Error('注入之后 iframe 里仍然没有 TapLu（可能是 CSP 挡住了外部脚本）')
+  }
+  return win.TapLu
+}
+
+/** `taplu.iife.js` → `taplu.css`：同一份产物目录里的样式，命名是固定的 */
+function deriveCssUrl(playerUrl: string): string | null {
+  if (/taplu(\.min)?\.iife\.js(\?.*)?$/.test(playerUrl)) return playerUrl.replace(/taplu(\.min)?\.iife\.js(\?.*)?$/, 'taplu.css')
+  return null
+}
+
+/** 从宿主页面已有的 `<script>` 里认出播放器地址，省得每个接入方都写一遍 */
+function guessPlayerUrl(): string | null {
+  const tags = document.querySelectorAll<HTMLScriptElement>('script[src]')
+  for (const tag of tags) {
+    const src = tag.getAttribute('src') ?? ''
+    if (/taplu(\.min)?\.iife\.js$/.test(src)) return src
+  }
+  return null
+}
 
 export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
   const storageKey = options.storageKey === undefined ? DEFAULT_STORAGE_KEY : options.storageKey
@@ -225,6 +304,17 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
     setMeta(patch) {
       if (patch.key !== undefined) draft.key = patch.key
       if (patch.name !== undefined) draft.name = patch.name
+      if (patch.nextFlowKey !== undefined || patch.nextRoute !== undefined || patch.nextCarry !== undefined) {
+        setNext(draft, {
+          ...(patch.nextFlowKey === undefined ? {} : { flowKey: patch.nextFlowKey }),
+          ...(patch.nextRoute === undefined ? {} : { route: patch.nextRoute }),
+          ...(patch.nextCarry === undefined ? {} : { carryState: patch.nextCarry }),
+        })
+        persist()
+        panel.refresh()
+        emit('change', toFlow(draft))
+        return
+      }
       persist()
       emit('change', toFlow(draft))
     },
@@ -373,7 +463,25 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
           rememberHit(report)
         },
       }
-      guide = createGuide({ store, renderer: driverRenderer(), debug: true })
+      const frame = options.frame
+      if (frame) {
+        let player: PlayerApi
+        try {
+          player = await ensurePlayer(frame, options.playerUrl, options.playerCssUrl)
+        } catch (error) {
+          core.notify(`iframe 预览起不来：${(error as Error).message}`, 'error')
+          emit('error', error)
+          return
+        }
+        guide = player.createGuide({
+          store,
+          renderer: player.driverRenderer(),
+          debug: true,
+          root: frame.contentDocument ?? undefined,
+        })
+      } else {
+        guide = createGuide({ store, renderer: driverRenderer(), debug: true })
+      }
       guide.on('end', () => {
         panel.setPreviewing(false)
         emit('preview', { flow, reason: 'end' })

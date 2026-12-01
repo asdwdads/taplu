@@ -424,3 +424,28 @@
     max-width: 100%;
   }
 }
+
+/* 跨页：一小组输入 + 列表末尾的去向提示 */
+.tb-next {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #e5e8ef;
+}
+
+.tb-next-title {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #6b7280;
+}
+
+.tb-next-hint {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(37, 99, 235, 0.08);
+  color: #1d4ed8;
+  font-size: 12px;
+  line-height: 1.5;
+}

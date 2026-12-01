@@ -8,6 +8,7 @@ import {
   moveStep,
   normalizeStep,
   removeStep,
+  setNext,
   stepLabel,
   targetLabel,
   toFlow,
@@ -153,10 +154,14 @@ describe('updateStep 的合并语义', () => {
 
   it('allow / highlight / advance 也是一层合并', () => {
     const draft = createDraft({ name: 'g' })
-    addStep(draft, { id: 'a', advance: { mode: 'action', action: { event: 'click' } }, allow: { skip: false } })
-    updateStep(draft, 0, { advance: { action: { event: 'input' } } })
+    addStep(draft, {
+      id: 'a',
+      advance: { mode: 'action', action: { event: 'click' } },
+      allow: { skip: false },
+    })
+    updateStep(draft, 0, { advance: { mode: 'auto' } })
     updateStep(draft, 0, { allow: { previous: false } })
-    expect(draft.steps[0]?.advance).toEqual({ mode: 'action', action: { event: 'input' } })
+    expect(draft.steps[0]?.advance).toEqual({ mode: 'auto', action: { event: 'click' } })
     expect(draft.steps[0]?.allow).toEqual({ skip: false, previous: false })
   })
 
@@ -165,5 +170,46 @@ describe('updateStep 的合并语义', () => {
     addStep(draft, { id: 'a', placement: 'bottom', content: { title: 't' } })
     updateStep(draft, 0, { placement: 'top' })
     expect(draft.steps[0]?.placement).toBe('top')
+  })
+})
+
+describe('跨页 next', () => {
+  const withNext = (patch: Parameters<typeof setNext>[1]) => {
+    const draft = createDraft({ name: 'g' })
+    setNext(draft, patch)
+    return draft
+  }
+
+  it('只填 flow key：导出成一条没有路由的链接（本页接着放）', () => {
+    const draft = withNext({ flowKey: 'part-2' })
+    expect(toFlow(draft).next).toEqual([{ flowKey: 'part-2' }])
+  })
+
+  it('填了路径就带上路径', () => {
+    const draft = withNext({ flowKey: 'part-2', route: '/next/settings.html' })
+    expect(toFlow(draft).next).toEqual([{ flowKey: 'part-2', route: '/next/settings.html' }])
+  })
+
+  it('勾了 carryState 才写这个字段', () => {
+    const draft = withNext({ flowKey: 'part-2', carryState: true })
+    expect(toFlow(draft).next).toEqual([{ flowKey: 'part-2', carryState: true }])
+  })
+
+  it('flow key 清空后整条 next 消失，不留空壳', () => {
+    const draft = withNext({ flowKey: 'part-2', route: '/x.html' })
+    setNext(draft, { flowKey: '   ' })
+    expect(draft.next).toBeUndefined()
+    expect(toFlow(draft).next).toBeUndefined()
+  })
+
+  it('从 flow 读回来再导出，next 不丢不变', () => {
+    const flow = {
+      schemaVersion: 1 as const,
+      key: 'a',
+      version: 1,
+      steps: [{ id: 's1', content: { title: 't' } }],
+      next: [{ flowKey: 'b', route: '/b.html', carryState: true }],
+    }
+    expect(toFlow(fromFlow(flow)).next).toEqual(flow.next)
   })
 })

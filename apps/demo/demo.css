@@ -163,6 +163,19 @@ main {
   color: #fff;
 }
 
+.btn.ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.btn.ghost:hover {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: none;
+}
+
 .hero-facts {
   display: flex;
   flex-wrap: wrap;

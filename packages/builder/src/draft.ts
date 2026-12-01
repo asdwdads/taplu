@@ -1,4 +1,4 @@
-import type { GuideFlow, GuideStep } from 'taplu'
+import type { GuideFlow, GuideLink, GuideStep } from 'taplu'
 
 /**
  * 配置台的「草稿」——只做纯数据变换，不碰 DOM。
@@ -11,12 +11,24 @@ export interface BuilderDraft {
   name: string
   version: number
   steps: GuideStep[]
+  /**
+   * 下一页：走完这份 flow 之后要不要把用户接着带到另一页继续教。
+   * 只放一条链路 —— 多分支需要条件表达式，等真有需求再扩，先别把面板做成编程界面。
+   */
+  next?: GuideLink
 }
 
 export interface DraftInit {
   key?: string
   name?: string
   version?: number
+  next?: GuideLink
+}
+
+export interface NextPatch {
+  flowKey?: string
+  route?: string
+  carryState?: boolean
 }
 
 const DEFAULT_KEY = 'draft-flow'
@@ -30,7 +42,35 @@ export function createDraft(init: DraftInit = {}): BuilderDraft {
     name: init.name ?? DEFAULT_NAME,
     version: init.version ?? 1,
     steps: [],
+    next: init.next,
   }
+}
+
+/**
+ * 改「下一页」的设置。
+ *
+ * `flowKey` 留空 = 到此结束（导出时整条 `next` 不写）；`route` 留空 = 就在本页接着放，
+ * 这也是内核支持的写法，别让用户为此编一个假路由。
+ */
+export function setNext(draft: BuilderDraft, patch: NextPatch): void {
+  const current = draft.next
+  const link: GuideLink = {
+    flowKey: (patch.flowKey ?? current?.flowKey ?? '').trim(),
+    route: normalizeRoute(patch.route ?? current?.route ?? ''),
+  }
+  const carryState = patch.carryState ?? current?.carryState ?? false
+  if (carryState) link.carryState = true
+  if (!link.flowKey) {
+    delete draft.next
+    return
+  }
+  draft.next = link
+}
+
+/** 用户可能连路径都手滑：只收拾掉多余空白，不去猜他想指哪一页。 */
+function normalizeRoute(route: string): string | undefined {
+  const trimmed = route.trim()
+  return trimmed || undefined
 }
 
 /** 深拷贝一条步骤：面板与预览共用同一份数据时，任何一侧都不该改到另一侧。 */
@@ -106,13 +146,22 @@ function safeKey(key: string): string {
 
 /** 导出成内核可直接 `startFlow()` 的一份 flow。 */
 export function toFlow(draft: BuilderDraft): GuideFlow {
-  return {
+  const flow: GuideFlow = {
     schemaVersion: FLOW_SCHEMA_VERSION,
     key: safeKey(draft.key),
     version: draft.version,
     name: draft.name.trim() || DEFAULT_NAME,
     steps: draft.steps.map(normalizeStep),
   }
+  const link = draft.next
+  if (link && link.flowKey) {
+    const item: GuideLink = link.carryState
+      ? { flowKey: link.flowKey, carryState: true }
+      : { flowKey: link.flowKey }
+    if (link.route) item.route = link.route
+    flow.next = [item]
+  }
+  return flow
 }
 
 /** 把一份已有 flow 读回草稿（导入、二次编辑用）。 */
@@ -122,6 +171,7 @@ export function fromFlow(flow: GuideFlow): BuilderDraft {
     name: flow.name ?? DEFAULT_NAME,
     version: flow.version ?? 1,
     steps: (flow.steps ?? []).map((step, index) => normalizeStep(step, index)),
+    next: flow.next?.[0] ? { ...flow.next[0] } : undefined,
   }
 }
 

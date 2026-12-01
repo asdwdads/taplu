@@ -615,6 +615,47 @@ hitLevelLabel(level: number): string  // '首选命中' / '第 n 顺位' / '未�
 配置台的做法：预览时的 store 包一层记账（`reportHit` + `reportMiss` 都写进 `localStorage` 的
 `<storageKey>:hits`，上限 400 条），面板「锚点健康度」把排行画出来——预览走一遍就知道哪几步在靠兜底。
 
+### 7.3 配置台：跨页编辑与 iframe 内预览
+
+配置台（`@taplu/builder`）不是内核的一部分，但它改的每一处都落在上面的数据模型里，
+所以这两个能力的边界也写在这里。
+
+**跨页**：配置台只编辑 `GuideFlow.next` 的**一条**链路（`flowKey` + `route?` + `carryState?`）。
+
+```ts
+setNext(draft, { flowKey?: string; route?: string; carryState?: boolean }): void
+```
+
+- `flowKey` 留空 = 到此为止，导出的 flow 不带 `next`（`delete draft.next`）。
+- `route` 留空 = 就在本页接着放；内核本来就允许「同一页上第二段引导」，不必编一个假路由。
+- `carryState` 只有为真才写进 JSON，缺省不占位。
+- 多分支（一个步骤走完去不同的 flow）需要条件表达式，本版不做：`next` 仍是数组，等真有
+  需求再定 `when` 的形状，不提前造语法。
+
+**iframe**：`BuilderOptions` 增加两个注入点。
+
+```ts
+createBuilder({
+  frame?: HTMLIFrameElement, // 被引导的页面在同源 iframe 里
+  playerUrl?: string,        // 要注入的 taplu.iife.js；缺省从宿主 <script src> 认
+  playerCssUrl?: string,     // 配套样式；缺省由 playerUrl 推出（iife.js → css）
+})
+```
+
+规则：
+
+1. **遮罩必须画在它自己的文档里**。driver.js 只操作「它所在的 document」，宿主窗口里创建的
+   实例盖不住 iframe 里的元素。所以 `frame` 存在时，配置台把 `taplu.iife.js` 与 `taplu.css`
+   注入 iframe 的 `head`，在 iframe 的 window 里 `createGuide`，并用 `root: frame.contentDocument`
+   指定挂载点。
+2. **JS 与 CSS 必须一起注入**。只注入 JS 时气泡没有层级，会被遮罩的 SVG 挡住——看起来像
+   「点击没反应」，实际是点在了遮罩上。
+3. **跨 realm 不能用宿主的 `instanceof`**。iframe 里的元素不是宿主 realm 的 `Element` 实例，
+   `node instanceof Element` 恒为 false。拾取器一律用 `doc.defaultView.Element` 判定
+   （`pick.ts` 的 `asElement()`）。
+4. **注入失败要说清楚**：`script.onload` 后仍找不到 `TapLu.createGuide` 就抛
+   「可能是 CSP 挡住了外部脚本」，而不是静默不预览。
+
 ---
 
 ## 8. 错误与降级原则
@@ -700,3 +741,7 @@ core 的构建产物：
 - **2026-12-01（M4b）**：命中顺位也上报（`reportHit` + `hit` 事件 + `POST {base}/hit`），而不只在落空时上报。理由是「首选失效但兜底撑住」是静默故障，只记 miss 等于把最危险的一类漏掉。
 - **2026-12-01（M4b）**：`worstLevel` 一旦出现落空就固定 `-1`，不被后续成功洗白。理由是排行是给维护者看「哪里曾经烂过」，历史污点不能自愈。
 - **2026-12-01（M4b）**：配置台的命中记账放在 builder 的 store 装饰层（`localStorage` 的 `<storageKey>:hits`，上限 400 条），不进内核。理由是 inner core 不该为某个审计面板引入持久化策略。
+- **2026-12-01（M6a）**：配置台只编辑**一条**跨页链路（`flowKey` + `route` + `carryState`），多分支留到有真实需求再定语法。理由是条件表达式一旦提前造出来，就要同时定义求值时机、状态可见性、与 `carryState` 的关系，代价远超收益。
+- **2026-12-01（M6a）**：iframe 内预览走「注入播放器到 iframe 自己的文档」，不在宿主里代理。理由是 driver.js 只能操作它所在的 document，任何「在宿主画、往 iframe 投」的方案都做不到遮罩挖洞。
+- **2026-12-01（M6a）**：注入时 JS 与 CSS 必须成对注入。只注入 JS 时气泡被遮罩 SVG 挡住，表现为「点不动」，排查成本高。
+- **2026-12-01（M6a）**：拾取器判定元素一律用 `doc.defaultView.Element`，不用宿主 `instanceof`。理由是跨 realm 的实例判定恒假，症状是「点击被吞掉但不报错」。
