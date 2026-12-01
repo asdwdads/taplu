@@ -51,7 +51,8 @@ const ASSETS = {
 }
 
 /** 任意形式的包内产物引用 → 站点相对路径（按目标文件深度补 ../） */
-const PACKAGE_REF = /(?:\.\.\/)*packages\/(core|builder|vue)\/dist\//g
+// 同时覆盖 `../packages/core/dist/`、`/packages/core/dist/` 与裸 `packages/core/dist/` 三种写法
+const PACKAGE_REF = /(?:\/|\.\.\/)*packages\/(core|builder|vue)\/dist\//g
 const NODE_REF = {
   '/node_modules/vue/dist/vue.esm-browser.prod.js': 'vendor/vue.esm-browser.prod.js',
   '/node_modules/react/umd/react.production.min.js': 'vendor/react.production.min.js',
