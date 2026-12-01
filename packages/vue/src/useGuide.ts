@@ -13,7 +13,7 @@ import {
   type GuideInstanceOptions,
   type GuideState,
   type GuideStep,
-} from 'taplu'
+} from '@liuqinhang/taplu'
 
 /**
  * 一个页面中可能同时存在多条引导流程（例如「新手引导」与「新功能提示」各自独立），

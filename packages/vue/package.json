@@ -1,5 +1,5 @@
 {
-  "name": "@taplu/vue",
+  "name": "@liuqinhang/vue",
   "version": "0.1.0-dev.0",
   "description": "TapLu 的 Vue 3 适配层：useGuide() 把引导状态映射成 ref，卸载只摘监听不销毁实例",
   "type": "module",
@@ -33,7 +33,7 @@
     "vue": ">=3.2.0"
   },
   "dependencies": {
-    "taplu": "workspace:*"
+    "@liuqinhang/taplu": "workspace:*"
   },
   "devDependencies": {
     "vue": "^3.5.13"

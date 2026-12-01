@@ -20,16 +20,16 @@ TapLu targets the gap in between: a library-sized install with platform-sized re
 
 ```html
 <!-- any backend, no build step -->
-<script src="https://unpkg.com/taplu/dist/taplu.iife.js"></script>
+<script src="https://unpkg.com/@liuqinhang/taplu/dist/taplu.iife.js"></script>
 <script>TapLu.start({ store: TapLu.httpStore('/api/guides') })</script>
 ```
 
 ```bash
-pnpm add taplu
+pnpm add @liuqinhang/taplu
 ```
 
 ```js
-import { createGuide, memoryStore, historyRouter } from 'taplu'
+import { createGuide, memoryStore, historyRouter } from '@liuqinhang/taplu'
 ```
 
 The core is framework-agnostic TypeScript with zero runtime dependencies. A `useGuide` adapter per framework is deliberately *not* in v1.

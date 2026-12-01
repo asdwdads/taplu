@@ -18,9 +18,9 @@ export default defineConfig({
       },
     },
     rollupOptions: {
-      external: ['taplu', 'vue'],
+      external: ['@liuqinhang/taplu', 'vue'],
       output: {
-        globals: { taplu: 'TapLu', vue: 'Vue' },
+        globals: { '@liuqinhang/taplu': 'TapLu', vue: 'Vue' },
       },
     },
   },

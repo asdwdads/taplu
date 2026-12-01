@@ -20,10 +20,10 @@ export default defineConfig({
       cssFileName: 'builder',
     },
     rollupOptions: {
-      external: ['taplu'],
+      external: ['@liuqinhang/taplu'],
       output: {
         exports: 'named',
-        globals: { taplu: 'TapLu' },
+        globals: { '@liuqinhang/taplu': 'TapLu' },
       },
     },
   },

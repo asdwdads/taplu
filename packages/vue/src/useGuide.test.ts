@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createApp, defineComponent, h, nextTick } from 'vue'
-import { createMemoryStore, type GuideFlow, type GuideRenderer, type ResolvedStep } from 'taplu'
+import { createMemoryStore, type GuideFlow, type GuideRenderer, type ResolvedStep } from '@liuqinhang/taplu'
 import { disposeGuide, getGuide, useGuide } from './useGuide'
 
 function makeFlow(key: string, titles: string[]): GuideFlow {

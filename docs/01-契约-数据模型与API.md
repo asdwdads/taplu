@@ -1,7 +1,7 @@
 # 契约：数据模型与 API（v0.1 草案）
 
 > 本文档是本项目的**契约文档**。实现以本文档为准；文档不依据实现修改。
-> 项目定名 **TapLu**（中文名「踏路」）：npm 包名 `taplu` + `@taplu/*`，浏览器全局变量 `TapLu`，仓库目录 `taplu/`。
+> 项目定名 **TapLu**（中文名「踏路」）：npm 包名 `@liuqinhang/taplu` + `@liuqinhang/*`（未加作用域的 `taplu` 被 npm 判定与 tap / tape / table / tmpl 过于相似而拒绝），浏览器全局变量 `TapLu`，仓库目录 `taplu/`。
 > 定位：**一个包 + 一份 JSON，即可在任何网页上运行交互式引导；不安装浏览器扩展、不部署后端，`<script>` 直接引用与 npm 导入两种接入方式同时可用。**
 
 ---
@@ -500,7 +500,7 @@ guide.on((event: GuideEvent) => void)
 
 ```html
 <!-- IIFE：全局 TapLu -->
-<script src="https://unpkg.com/taplu/dist/taplu.iife.js"></script>
+<script src="https://unpkg.com/@liuqinhang/taplu/dist/taplu.iife.js"></script>
 <script>
   var guide = TapLu.createGuide({
     store: TapLu.createMemoryStore({ flows: [flow] }),
@@ -512,17 +512,17 @@ guide.on((event: GuideEvent) => void)
 
 ```js
 // ESM
-import { createGuide, createMemoryStore, driverRenderer } from 'taplu'
+import { createGuide, createMemoryStore, driverRenderer } from '@liuqinhang/taplu'
 // CJS
 const { createGuide, createMemoryStore, driverRenderer } = require('taplu')
 ```
 
-### 5.5 适配层：`@taplu/vue`
+### 5.5 适配层：`@liuqinhang/vue`
 
 适配层不是第二套内核。它的职责只有一项：把**同一条引导的唯一实例**与**组件生命周期**连接起来。
 
 ```ts
-import { getGuide, useGuide, disposeGuide } from '@taplu/vue'
+import { getGuide, useGuide, disposeGuide } from '@liuqinhang/vue'
 
 // 组件里
 const { active, index, total, step, start, next, prev, stop } = useGuide({
@@ -540,7 +540,7 @@ getGuide({ id: 'publish' })?.next()
 | 层 | 谁 | 生命周期 |
 | --- | --- | --- |
 | 内核 | `createGuide()`（`taplu`） | 由调用方 create/destroy |
-| 实例登记 | `@taplu/vue` 的模块级 `registry`（按 `id` 缓存） | 跨路由存活，仅在 `disposeGuide(id)` 时销毁 |
+| 实例登记 | `@liuqinhang/vue` 的模块级 `registry`（按 `id` 缓存） | 跨路由存活，仅在 `disposeGuide(id)` 时销毁 |
 | 组件绑定 | `useGuide()` | `onMounted` 建立监听，`onBeforeUnmount` **只移除监听** |
 
 规则：
@@ -680,7 +680,7 @@ hitLevelLabel(level: number): string  // '首选命中' / '第 n 顺位' / '未�
 
 ### 7.3 配置台：跨页编辑与 iframe 内预览
 
-配置台（`@taplu/builder`）不是内核的一部分，但它改的每一处都落在上面的数据模型里，
+配置台（`@liuqinhang/builder`）不是内核的一部分，但它改的每一处都落在上面的数据模型里，
 所以这两个能力的边界也写在这里。
 
 **跨页**：配置台只编辑 `GuideFlow.next` 的**一条**链路（`flowKey` + `route?` + `carryState?`）。
@@ -737,10 +737,10 @@ taplu/
 │  │   ├─ src/renderer/driver.ts
 │  │   ├─ src/store/memory.ts
 │  │   └─ src/schema/           # 类型 + 校验
-│  ├─ builder/                  # @taplu/builder（点选元素、步骤面板）
-│  ├─ store-local/              # @taplu/store-local
-│  ├─ store-http/               # @taplu/store-http
-│  └─ vue/                      # （预留，不进第一版）@taplu/vue：useGuide 薄转发
+│  ├─ builder/                  # @liuqinhang/builder（点选元素、步骤面板）
+│  ├─ store-local/              # @liuqinhang/store-local
+│  ├─ store-http/               # @liuqinhang/store-http
+│  └─ vue/                      # （预留，不进第一版）@liuqinhang/vue：useGuide 薄转发
 ├─ apps/
 │  ├─ playground/               # 原生 HTML，验 IIFE 与新步骤
 │  └─ demo-vue/                 # Vue 3 示例
@@ -809,4 +809,4 @@ core 的构建产物：
 - **2026-12-01（M6c）**：条件解析失败按 `false` 处理，不抛异常。理由是引导属于增强层，一条写错的条件不应中断整条流程。
 - **2026-12-01（M6c）**：上下文由宿主注入（`context` 选项与 `setContext()`），内核不读取任何全局状态。理由与路由注入一致：内核无法知道宿主的账号、套餐或权限模型。
 - **2026-12-01（M6c）**：一次运行最多 500 次步骤切换，超出记 `error` 结束。理由是互跳分支是穷举表达式的必然风险，需要在运行时给出确定上限。
-- **2026-12-01（M6c）**：React 侧不提供官方适配层，示例页 `apps/demo-react/` 用 `useEffect` 订阅 `change` 事件，约 15 行。理由是 React 与 Vue 的差异只在订阅方式，为对称增加一个包会扩大维护面；待有真实接入方提出需求后再提供 `@taplu/react`。
+- **2026-12-01（M6c）**：React 侧不提供官方适配层，示例页 `apps/demo-react/` 用 `useEffect` 订阅 `change` 事件，约 15 行。理由是 React 与 Vue 的差异只在订阅方式，为对称增加一个包会扩大维护面；待有真实接入方提出需求后再提供 `@liuqinhang/react`。

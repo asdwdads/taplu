@@ -44,7 +44,7 @@ importers:
 
   packages/builder:
     dependencies:
-      taplu:
+      '@liuqinhang/taplu':
         specifier: workspace:*
         version: link:../core
 
@@ -56,7 +56,7 @@ importers:
 
   packages/vue:
     dependencies:
-      taplu:
+      '@liuqinhang/taplu':
         specifier: workspace:*
         version: link:../core
     devDependencies:

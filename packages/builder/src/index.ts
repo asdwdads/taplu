@@ -12,7 +12,7 @@ import {
   type GuideStep,
   type GuideStore,
   type HitStatsRow,
-} from 'taplu'
+} from '@liuqinhang/taplu'
 import './builder.css'
 import {
   addStep,

@@ -1,6 +1,6 @@
 import { createApp, defineComponent, h, ref } from 'vue'
-import { createMemoryStore, driverRenderer } from 'taplu'
-import { getGuide, useGuide } from '@taplu/vue'
+import { createMemoryStore, driverRenderer } from '@liuqinhang/taplu'
+import { getGuide, useGuide } from '@liuqinhang/vue'
 
 /**
  * 一条在单页内完成的引导：三个步骤都指向本页元素。

@@ -66,5 +66,5 @@ node scripts/dev-server.mjs            # 缺省 4173
 
 ## 七、下一步
 
-- M6b：`@taplu/vue` 适配层（薄包装 + `useGuide`），以及 Vue/React 示例。
+- M6b：`@liuqinhang/vue` 适配层（薄包装 + `useGuide`），以及 Vue/React 示例。
 - 多分支流程：在真实需求出现后再确定 `next` 的 `when` 结构。

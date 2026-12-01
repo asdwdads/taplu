@@ -1,4 +1,4 @@
-import { hitLevelLabel, type GuideStep, type HitStatsRow } from 'taplu'
+import { hitLevelLabel, type GuideStep, type HitStatsRow } from '@liuqinhang/taplu'
 import { stepLabel, targetLabel, type BuilderDraft } from './draft'
 
 /**

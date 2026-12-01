@@ -1,4 +1,4 @@
-import type { GuideFlow, GuideLink, GuideStep } from 'taplu'
+import type { GuideFlow, GuideLink, GuideStep } from '@liuqinhang/taplu'
 
 /**
  * 配置台草稿：仅执行纯数据变换，不操作 DOM。

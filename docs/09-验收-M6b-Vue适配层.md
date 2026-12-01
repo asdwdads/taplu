@@ -1,6 +1,6 @@
 # 09 · 验收：M6b Vue 适配层
 
-> 2026-12-01。M6b 的首项交付为 `@taplu/vue`。其目标不在为 Vue 重写内核，而在使同一条引导
+> 2026-12-01。M6b 的首项交付为 `@liuqinhang/vue`。其目标不在为 Vue 重写内核，而在使同一条引导
 > 在组件卸载与路由切换后继续运行，并在组件内表现为一组 `ref`。
 
 ## 一、要证明的四件事
@@ -14,14 +14,14 @@
 
 | 路径 | 说明 |
 | --- | --- |
-| `packages/vue/package.json` | `@taplu/vue`，`taplu` 为依赖、`vue` 为 peer + dev |
+| `packages/vue/package.json` | `@liuqinhang/vue`，`taplu` 为依赖、`vue` 为 peer + dev |
 | `packages/vue/vite.config.ts` | 三形态 `vue.mjs` / `vue.cjs` / `vue.iife.js`，`external: ['taplu','vue']` |
 | `packages/vue/src/useGuide.ts` | `getGuide` / `useGuide` / `disposeGuide`，模块级 `registry` |
 | `packages/vue/src/index.ts` | 出口 |
 | `packages/vue/src/useGuide.test.ts` | 3 个用例（见下） |
 | `apps/demo-vue/index.html` | 不打包的示例：importmap 指到 `/packages/vue/dist/vue.mjs` 与 `/node_modules/vue/dist/vue.esm-browser.prod.js` |
 | `apps/demo-vue/app.js`、`vue-demo.css` | 面板组件（可卸载）+ 被引导的假页面 |
-| `scripts/verify-iife.mjs` | 增加 `@taplu/vue` 三产物校验与全局 `TapLuVue` 断言 |
+| `scripts/verify-iife.mjs` | 增加 `@liuqinhang/vue` 三产物校验与全局 `TapLuVue` 断言 |
 
 ## 三、怎么跑
 
@@ -31,7 +31,7 @@ node scripts/dev-server.mjs
 # 示例：http://127.0.0.1:4173/apps/demo-vue/
 ```
 
-示例页有意不打包：`<script type="importmap">` 将 `vue`、`taplu`、`@taplu/vue` 指向本地 ESM
+示例页有意不打包：`<script type="importmap">` 将 `vue`、`taplu`、`@liuqinhang/vue` 指向本地 ESM
 产物，在浏览器中同时验证 ESM 产物可被裸模块加载。
 
 ## 四、验收结果
@@ -78,4 +78,4 @@ node scripts/dev-server.mjs
 ## 七、下一步
 
 - M6b 剩余：多分支流程（按真实需求确定 `when` 的结构）、React 示例。
-- M7 候选：`@taplu/store-http` 的参考后端、`localStore`（跨会话仅提示一次）。
+- M7 候选：`@liuqinhang/store-http` 的参考后端、`localStore`（跨会话仅提示一次）。

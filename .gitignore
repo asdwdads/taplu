@@ -20,3 +20,6 @@ Thumbs.db
 
 *.log
 pnpm-debug.log*
+
+# 本地发布凭据，绝不入库
+.npmrc
