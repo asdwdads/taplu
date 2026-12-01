@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>设置查询 · TapLu 演示</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="../pkg/core/taplu.css" />
+    <link rel="stylesheet" href="./tour.css" />
+  </head>
+  <body>
+    <div class="app">
+      <aside class="side">
+        <div class="side-brand"><span class="mark">查</span>查分站</div>
+        <div class="side-group">查询活动</div>
+        <a class="item on" href="./create.html">新建查询</a>
+        <a class="item" href="#">活动管理</a>
+        <a class="item" href="#">模板库</a>
+        <div class="side-group">页面设置</div>
+        <a class="item" href="#">活动主页</a>
+        <div class="side-group">使用帮助</div>
+        <a class="item" href="#">使用教程</a>
+      </aside>
+
+      <main class="main">
+        <div class="topbar">
+          <h1>设置查询</h1>
+          <div class="who"><span>演示账号</span><span class="avatar">演</span></div>
+        </div>
+
+        <div class="steps">
+          <span class="s done"><b>1</b>上传名单</span>
+          <span class="arrow">›</span>
+          <span class="s on"><b>2</b>设置查询</span>
+          <span class="arrow">›</span>
+          <span class="s"><b>3</b>发布分享</span>
+        </div>
+
+        <div class="settings-grid">
+          <section class="card" data-guide="rail">
+            <h2>查询与安全</h2>
+            <p class="hint">以下开关决定家长端的可查询内容，以及查询后生成的记录。</p>
+
+            <div class="rail-row">
+              <div>
+                <strong>查一次就锁定</strong>
+                <span>同一条记录查询一次后不再允许重复查询</span>
+              </div>
+              <span class="switch on" role="switch" aria-checked="true"></span>
+            </div>
+            <div class="rail-row">
+              <div>
+                <strong>查询后要签收</strong>
+                <span>家长确认收到成绩后，系统生成一条签收记录</span>
+              </div>
+              <span class="switch on" role="switch" aria-checked="true"></span>
+            </div>
+            <div class="rail-row">
+              <div>
+                <strong>结果加防伪水印</strong>
+                <span>截图转发时附带活动名称与时间</span>
+              </div>
+              <span class="switch" role="switch" aria-checked="false"></span>
+            </div>
+          </section>
+
+          <aside class="phone">
+            <div class="screen">
+              <h3>期中成绩查询</h3>
+              <p>请输入学生姓名与学号</p>
+              <div class="field">姓名</div>
+              <div class="field">学号</div>
+              <div class="field-btn">查询</div>
+            </div>
+          </aside>
+        </div>
+
+        <div class="notice" id="tip">
+          引导未自动接续？<a href="./create.html">返回上一页重新操作</a>，跨页部分会自动续播。
+        </div>
+
+        <section class="card">
+          <h2>发布</h2>
+          <p class="hint">发布后才会生成查询链接与二维码；此后修改设置仅写入草稿，不影响家长端。</p>
+          <div class="foot-actions">
+            <button class="btn" type="button">保存设置</button>
+            <button class="btn primary" type="button" id="publish" data-guide="publish">发布</button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div class="demo-exit"><a href="../index.html">← 返回 TapLu 介绍页</a></div>
+
+    <script>
+      window.TAPLU_DEMO = { flow: './flows/settings.json', key: 'demo-publish-2', autoplay: false }
+    </script>
+    <script src="../pkg/core/taplu.iife.js"></script>
+    <script src="./tour.js"></script>
+    <script>
+      document.getElementById('publish').addEventListener('click', function () {
+        var btn = this
+        btn.textContent = '已发布'
+        btn.disabled = true
+        document.getElementById('tip').textContent = '已发布：家长端当前显示的是本次发布的设置版本。'
+      })
+    </script>
+  </body>
+</html>

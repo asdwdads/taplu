@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>配置台 · TapLu 演示</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="pkg/core/taplu.css" />
+    <link rel="stylesheet" href="pkg/builder/builder.css" />
+    <link rel="stylesheet" href="./tour/tour.css" />
+    <style>
+      /* 配置台占右侧 432px，这里给主区留出让位 */
+      .app {
+        grid-template-columns: 208px minmax(0, 1fr);
+      }
+
+      .main {
+        padding-right: 30px;
+      }
+
+      .demo-tip {
+        margin-bottom: 18px;
+        padding: 12px 16px;
+        border: 1px solid #cfe0ff;
+        border-radius: 12px;
+        background: #f5f9ff;
+        font-size: 13px;
+        color: #2c4a7c;
+      }
+
+      .demo-tip strong {
+        color: #1d4ed8;
+      }
+
+      @media (min-width: 1100px) {
+        body {
+          padding-right: 432px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <aside class="side">
+        <div class="side-brand"><span class="mark">查</span>查分站</div>
+        <div class="side-group">查询活动</div>
+        <a class="item on" href="#">新建查询</a>
+        <a class="item" href="#">活动管理</a>
+        <a class="item" href="#">模板库</a>
+        <div class="side-group">页面设置</div>
+        <a class="item" href="#">活动主页</a>
+      </aside>
+
+      <main class="main">
+        <div class="topbar">
+          <h1>新建查分活动</h1>
+          <div class="who"><span>演示账号</span><span class="avatar">演</span></div>
+        </div>
+
+        <div class="demo-tip">
+          右侧为配置台：点击 <strong>「拾取元素」</strong>，再到下方页面中点击需要讲解的元素，配置台会自动生成一组候选选择器；填写标题与正文后点击「预览」即可查看效果。
+        </div>
+
+        <div class="steps">
+          <span class="s on"><b>1</b>上传名单</span>
+          <span class="arrow">›</span>
+          <span class="s"><b>2</b>设置查询</span>
+          <span class="arrow">›</span>
+          <span class="s"><b>3</b>发布分享</span>
+        </div>
+
+        <section class="card">
+          <h2>上传名单</h2>
+          <p class="hint">第一行是表头；表头中的列名决定家长端的可见字段与可查询字段。</p>
+          <div class="drop" id="upload" data-guide="upload" role="button" tabindex="0">
+            <img src="./tour/assets/upload.svg" alt="" />
+            <strong>点击选择文件，或把表格拖到这里</strong>
+            <span>支持 xls / xlsx / csv，单个文件 10MB 以内</span>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>读到的内容</h2>
+          <table class="roster">
+            <thead>
+              <tr>
+                <th>姓名</th>
+                <th>学号</th>
+                <th class="mono">语文</th>
+                <th class="mono">数学</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>张一鸣</td>
+                <td class="mono">20260101</td>
+                <td class="mono">96</td>
+                <td class="mono">104</td>
+              </tr>
+              <tr>
+                <td>李思远</td>
+                <td class="mono">20260102</td>
+                <td class="mono">88</td>
+                <td class="mono">91</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="foot-actions">
+            <button class="btn" type="button" id="save">保存为草稿</button>
+            <button class="btn primary" type="button" id="next" data-guide="next">下一步：设置查询</button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div class="demo-exit"><a href="./index.html">← 返回 TapLu 介绍页</a></div>
+
+    <script src="pkg/core/taplu.iife.js"></script>
+    <script src="pkg/builder/builder.iife.js"></script>
+    <script>
+      var builder = TapLuBuilder.createBuilder({
+        name: '演示：发布一条查分',
+        key: 'demo-builder',
+      })
+
+      var log = document.createElement('div')
+      log.className = 'notice'
+      log.style.display = 'none'
+      document.querySelector('.main').appendChild(log)
+
+      builder.on('pick', function (picked) {
+        log.style.display = ''
+        log.textContent = '已拾取：' + (picked && picked.target && picked.target.candidates && picked.target.candidates.length
+          ? picked.target.candidates[0].kind + ':' + picked.target.candidates[0].expr
+          : '（无目标）')
+      })
+
+      document.getElementById('next').addEventListener('click', function () {
+        log.style.display = ''
+        log.textContent = '真实业务动作在此执行；引导只等待用户完成该操作。'
+      })
+    </script>
+  </body>
+</html>

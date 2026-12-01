@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 1,
+  "key": "demo-publish-1",
+  "version": 1,
+  "name": "发布一条查分活动 · 第 1 页：上传名单",
+  "steps": [
+    {
+      "id": "intro",
+      "placement": "center",
+      "content": {
+        "title": "发布查分活动共三步",
+        "body": "依次完成上传名单、设置查询条件、发布链接。本引导会讲解这三个步骤；按 ESC 可随时退出，不会修改页面上的任何内容。"
+      },
+      "allow": {
+        "previous": false
+      }
+    },
+    {
+      "id": "upload",
+      "placement": "bottom",
+      "target": {
+        "candidates": [
+          { "kind": "attr", "expr": "data-guide=\"upload\"", "weight": 100 },
+          { "kind": "id", "expr": "upload", "weight": 80 },
+          { "kind": "css", "expr": ".drop", "weight": 25 }
+        ],
+        "expect": {
+          "tag": "div"
+        },
+        "snapshot": "上传名单 拖拽区"
+      },
+      "content": {
+        "title": "第一步：上传名单",
+        "body": "支持 xls / xlsx / csv，单个文件不超过 10MB，第一行作为表头。表头中的列名在配置查询条件时可以直接勾选。",
+        "blocks": [
+          {
+            "type": "image",
+            "src": "./assets/upload.svg",
+            "alt": "表格上传示意"
+          }
+        ]
+      },
+      "highlight": {
+        "padding": 6,
+        "radius": 12
+      },
+      "allow": {
+        "clickOutside": "skip"
+      }
+    },
+    {
+      "id": "next",
+      "placement": "top",
+      "target": {
+        "candidates": [
+          { "kind": "attr", "expr": "data-guide=\"next\"", "weight": 100 },
+          { "kind": "id", "expr": "next", "weight": 80 },
+          { "kind": "text", "expr": "下一步：设置查询", "weight": 60 }
+        ],
+        "expect": {
+          "tag": "button"
+        }
+      },
+      "content": {
+        "title": "点击进入下一步",
+        "body": "本步骤仅在点击该按钮后前进。遮罩会拦截误点，超时后提示一次，不会中断流程。"
+      },
+      "advance": {
+        "mode": "action",
+        "action": {
+          "event": "click",
+          "timeoutMs": 12000,
+          "onTimeout": "hint"
+        }
+      },
+      "allow": {
+        "clickOutside": "block",
+        "previous": true,
+        "close": true
+      }
+    }
+  ],
+  "next": [
+    {
+      "flowKey": "demo-publish-2",
+      "route": "/apps/demo/tour/settings.html"
+    }
+  ]
+}

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>新建查分活动 · TapLu 演示</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="../pkg/core/taplu.css" />
+    <link rel="stylesheet" href="./tour.css" />
+  </head>
+  <body>
+    <div class="app">
+      <aside class="side">
+        <div class="side-brand"><span class="mark">查</span>查分站</div>
+        <div class="side-group">查询活动</div>
+        <a class="item on" href="#">新建查询</a>
+        <a class="item" href="#">活动管理</a>
+        <a class="item" href="#">模板库</a>
+        <div class="side-group">页面设置</div>
+        <a class="item" href="#">活动主页</a>
+        <div class="side-group">使用帮助</div>
+        <a class="item" href="#">使用教程</a>
+      </aside>
+
+      <main class="main">
+        <div class="topbar">
+          <h1>新建查分活动</h1>
+          <div class="who"><span>演示账号</span><span class="avatar">演</span></div>
+        </div>
+
+        <div class="steps">
+          <span class="s on"><b>1</b>上传名单</span>
+          <span class="arrow">›</span>
+          <span class="s"><b>2</b>设置查询</span>
+          <span class="arrow">›</span>
+          <span class="s"><b>3</b>发布分享</span>
+        </div>
+
+        <section class="card">
+          <h2>上传名单</h2>
+          <p class="hint">第一行是表头；表头中的列名决定家长端的可见字段与可查询字段。</p>
+          <div class="drop" id="upload" data-guide="upload" role="button" tabindex="0">
+            <img src="./assets/upload.svg" alt="" />
+            <strong>点击选择文件，或把表格拖到这里</strong>
+            <span>支持 xls / xlsx / csv，单个文件 10MB 以内</span>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>读到的内容</h2>
+          <p class="hint">该预览仅显示前几行，用于确认表头解析是否正确。</p>
+          <table class="roster">
+            <thead>
+              <tr>
+                <th>姓名</th>
+                <th>学号</th>
+                <th class="mono">语文</th>
+                <th class="mono">数学</th>
+                <th class="mono">英语</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>张一鸣</td>
+                <td class="mono">20260101</td>
+                <td class="mono">96</td>
+                <td class="mono">104</td>
+                <td class="mono">98</td>
+              </tr>
+              <tr>
+                <td>李思远</td>
+                <td class="mono">20260102</td>
+                <td class="mono">88</td>
+                <td class="mono">91</td>
+                <td class="mono">93</td>
+              </tr>
+              <tr>
+                <td>王雨桐</td>
+                <td class="mono">20260103</td>
+                <td class="mono">92</td>
+                <td class="mono">79</td>
+                <td class="mono">95</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="foot-actions">
+            <button class="btn" type="button">保存为草稿</button>
+            <button class="btn primary" type="button" id="next" data-guide="next">下一步：设置查询</button>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div class="demo-exit"><a href="../index.html">← 返回 TapLu 介绍页</a></div>
+
+    <script>
+      window.TAPLU_DEMO = { flow: './flows/create.json', key: 'demo-publish-1', autoplay: true }
+    </script>
+    <script src="../pkg/core/taplu.iife.js"></script>
+    <script src="./tour.js"></script>
+    <script>
+      // 仅在真实点击「下一步」时翻页：延时 180ms，等待引导先把该步骤记录为完成
+      document.getElementById('next').addEventListener('click', function () {
+        window.setTimeout(function () {
+          window.location.href = './settings.html'
+        }, 180)
+      })
+    </script>
+  </body>
+</html>

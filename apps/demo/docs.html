@@ -46,8 +46,8 @@
         <h2 id="start">快速接入</h2>
         <p>提供两种产物形态，功能一致，任选一种。</p>
         <h3>方式一：一个 <code>&lt;script&gt;</code>（无需构建工具）</h3>
-        <pre><code>&lt;link rel="stylesheet" href="https://unpkg.com/taplu/dist/taplu.css"&gt;
-&lt;script src="https://unpkg.com/taplu/dist/taplu.iife.js"&gt;&lt;/script&gt;
+        <pre><code>&lt;link rel="stylesheet" href="https://unpkg.com/@liuqinhang/taplu@0.1.0-dev.3/dist/taplu.css"&gt;
+&lt;script src="https://unpkg.com/@liuqinhang/taplu@0.1.0-dev.3/dist/taplu.iife.js"&gt;&lt;/script&gt;
 &lt;script&gt;
   const flow = await (await fetch('/guides/publish.json')).json()
   const guide = TapLu.createGuide({
@@ -60,7 +60,7 @@
         <h3>方式二：npm（Vue / React / 任意打包器）</h3>
         <pre><code>pnpm add taplu
 
-import { createGuide, driverRenderer, createSessionStore } from 'taplu'
+import { createGuide, driverRenderer, createSessionStore } from '@liuqinhang/taplu'
 import 'taplu/style.css'</code></pre>
         <div class="docs-note">
           在框架中接入时，不要将实例保存在组件内：引导需要跨页运行，组件卸载会同时销毁状态。实例应挂在模块作用域或自行实现的全局控制器上，组件只负责在 <code>onMounted</code> 中转发事件。
@@ -149,10 +149,10 @@ guide.on('end', ({ flowKey, reason }) =&gt; {})</code></pre>
 
         <h2 id="builder">配置台</h2>
         <p>无需手写 JSON 时，可将配置台挂载到自身页面上：点击「拾取元素」→ 点击页面元素 → 填写标题与正文 → 预览 → 导出。</p>
-        <pre><code>&lt;link rel="stylesheet" href="https://unpkg.com/taplu/dist/taplu.css"&gt;
-&lt;link rel="stylesheet" href="https://unpkg.com/@taplu/builder/dist/builder.css"&gt;
-&lt;script src="https://unpkg.com/taplu/dist/taplu.iife.js"&gt;&lt;/script&gt;
-&lt;script src="https://unpkg.com/@taplu/builder/dist/builder.iife.js"&gt;&lt;/script&gt;
+        <pre><code>&lt;link rel="stylesheet" href="https://unpkg.com/@liuqinhang/taplu@0.1.0-dev.3/dist/taplu.css"&gt;
+&lt;link rel="stylesheet" href="https://unpkg.com/@liuqinhang/builder@0.1.0-dev.3/dist/builder.css"&gt;
+&lt;script src="https://unpkg.com/@liuqinhang/taplu@0.1.0-dev.3/dist/taplu.iife.js"&gt;&lt;/script&gt;
+&lt;script src="https://unpkg.com/@liuqinhang/builder@0.1.0-dev.3/dist/builder.iife.js"&gt;&lt;/script&gt;
 &lt;script&gt;
   TapLuBuilder.createBuilder({ name: '发布一条查分', key: 'publish' })
 &lt;/script&gt;</code></pre>
@@ -160,7 +160,7 @@ guide.on('end', ({ flowKey, reason }) =&gt; {})</code></pre>
 
         <h2 id="health">锚点健康度</h2>
         <p>首选选择器失效、仅依靠后备候选命中时，页面上没有可见差异，但报告中可以体现。播放器会记录每次命中的顺位：</p>
-        <pre><code>import { summarizeHits } from 'taplu'
+        <pre><code>import { summarizeHits } from '@liuqinhang/taplu'
 
 const rows = summarizeHits(reports, { onlyRisky: true })
 // [{ flowKey, stepId, samples, fresh, degraded, missed, worstLevel, lastAt }]</code></pre>

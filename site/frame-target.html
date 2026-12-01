@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>iframe 里的页面 · TapLu 演示</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./tour/tour.css" />
+  </head>
+  <body>
+    <main class="main" style="padding: 18px 20px 30px">
+      <div class="topbar">
+        <h1>新建查分活动</h1>
+        <div class="who"><span>iframe 内页面</span><span class="avatar">演</span></div>
+      </div>
+
+      <div class="steps">
+        <span class="s on"><b>1</b>上传名单</span>
+        <span class="arrow">›</span>
+        <span class="s"><b>2</b>设置查询</span>
+        <span class="arrow">›</span>
+        <span class="s"><b>3</b>发布分享</span>
+      </div>
+
+      <section class="card">
+        <h2>上传名单</h2>
+        <p class="hint">本页面嵌入在 iframe 中：配置台位于宿主页面，遮罩与气泡仍可在本文档内正常绘制。</p>
+        <div class="drop" id="upload" data-guide="upload" role="button" tabindex="0">
+          <strong>点击选择文件，或把表格拖到这里</strong>
+          <span>支持 xls / xlsx / csv，单个文件 10MB 以内</span>
+        </div>
+        <div class="foot-actions">
+          <button class="btn" type="button">保存为草稿</button>
+          <button class="btn primary" type="button" id="next" data-guide="next">下一步：设置查询</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>读到的内容</h2>
+        <table class="roster">
+          <thead>
+            <tr><th>姓名</th><th>学号</th><th class="mono">语文</th><th class="mono">数学</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>张一鸣</td><td class="mono">20260101</td><td class="mono">96</td><td class="mono">104</td></tr>
+            <tr><td>李思远</td><td class="mono">20260102</td><td class="mono">88</td><td class="mono">91</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </main>
+  </body>
+</html>

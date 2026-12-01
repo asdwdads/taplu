@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>只教一次 · TapLu</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="pkg/core/taplu.css" />
+<style>
+  :root { --ink: #10141c; --sub: #5b6472; --line: #e6eaf1; --brand: #2563eb; --bg: #f6f8fb; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.65 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; color: var(--ink); background: var(--bg); }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 40px 24px 80px; }
+  h1 { margin: 0 0 6px; font-size: 26px; letter-spacing: -.01em; }
+  .lede { margin: 0 0 24px; color: var(--sub); }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; margin-bottom: 18px; }
+  .card h2 { margin: 0 0 14px; font-size: 15px; }
+  .mock { display: grid; gap: 12px; }
+  .drop { display: grid; place-items: center; gap: 6px; padding: 26px; border: 2px dashed #cbd5e1; border-radius: 12px; background: #fbfdff; cursor: pointer; }
+  .drop b { font-size: 14px; }
+  .drop span { font-size: 12.5px; color: var(--sub); }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  button { font: inherit; padding: 9px 16px; border-radius: 9px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+  button.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+  button:hover { border-color: #c7d2e3; }
+  dl { display: grid; grid-template-columns: 108px 1fr; gap: 8px 12px; margin: 0; font-size: 13.5px; }
+  dt { color: var(--sub); }
+  dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 12px; background: #eef2f8; color: var(--sub); }
+  .tag.on { background: #e7f6ec; color: #1a7f43; }
+  .note { margin: 0; font-size: 12.5px; color: var(--sub); }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; background: #f1f4f9; padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>只教一次</h1>
+  <p class="lede">
+    本页使用 <code>createLocalStore()</code> 将「是否已讲解」记录在 localStorage 中：首次打开时自动讲解三个步骤的要点，
+    讲解完成后刷新页面、次日再次访问或重启浏览器，都不会再次弹出。需要查看效果时点击「清空记录」，等同于一台新设备首次访问。
+  </p>
+
+  <div class="card">
+    <h2>这台设备的记录</h2>
+    <dl>
+      <dt>这条引导</dt><dd id="s-seen">—</dd>
+      <dt>进度</dt><dd id="s-status">—</dd>
+      <dt>更新于</dt><dd id="s-at">—</dd>
+      <dt>命中统计</dt><dd id="s-hits">—</dd>
+    </dl>
+    <div class="row" style="margin-top:16px">
+      <button class="primary" id="btn-replay">重放引导</button>
+      <button id="btn-reset">清空记录（模拟新用户）</button>
+    </div>
+    <p class="note" style="margin-top:12px">
+      「重放」调用 <code>guide.start()</code>，由用户主动触发，已看过的流程仍会播放；
+      进页面时的自动播放调用 <code>guide.startOnce()</code>，已看过的流程不再渲染任何内容。
+    </p>
+  </div>
+
+  <div class="card">
+    <h2>被引导的页面（模拟新建查分）</h2>
+    <div class="mock">
+      <div class="drop" id="upload" data-guide="upload">
+        <b>点击选择文件，或把表格拖到这里</b>
+        <span>支持 xls / xlsx / csv，第一行作为表头</span>
+      </div>
+      <div class="row">
+        <button id="draft">保存为草稿</button>
+        <button class="primary" id="next" data-guide="next">下一步：设置查询</button>
+      </div>
+      <p class="note" id="hint">下方按钮仅用于演示，点击后只修改这一行文字。</p>
+    </div>
+  </div>
+</div>
+
+<script src="pkg/core/taplu.iife.js"></script>
+<script src="./once.js"></script>
+</body>
+</html>
