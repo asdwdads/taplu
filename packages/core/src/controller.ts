@@ -5,6 +5,7 @@ import type {
   ContinuationStore,
   GuideEventHandler,
   GuideFlow,
+  GuideHitReport,
   GuideInstanceOptions,
   GuideMissReport,
   GuideProgress,
@@ -70,6 +71,7 @@ export interface GuideEventPayloads {
   change: [GuideState]
   step: [GuideState, ResolvedStep]
   miss: [GuideMissReport]
+  hit: [GuideHitReport]
   end: [{ flowKey: string; reason: 'done' | 'skipped' | 'closed' | 'error' }]
   error: [Error, Record<string, unknown>]
 }
@@ -165,6 +167,8 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
         return [event.state, event.resolved]
       case 'miss':
         return [event.report]
+      case 'hit':
+        return [event.report]
       case 'end':
         return [{ flowKey: event.flowKey, reason: event.reason }]
       case 'error':
@@ -240,6 +244,25 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
       fail(error)
     }
     log(`目标未命中：${resolved.step.id}（${reason}）`)
+  }
+
+  function reportHit(resolved: ResolvedStep): void {
+    if (!flow) return
+    const report: GuideHitReport = {
+      flowKey: flow.key,
+      flowVersion: flow.version,
+      stepId: resolved.step.id,
+      route: options.router?.getRoute() ?? '',
+      hitLevel: resolved.hitLevel,
+      candidateCount: resolved.step.target?.candidates.length ?? 0,
+      at: Date.now(),
+    }
+    emit({ type: 'hit', report })
+    try {
+      void store.reportHit?.(report)
+    } catch (error) {
+      fail(error)
+    }
   }
 
   function finish(reason: 'done' | 'skipped' | 'closed' | 'error'): void {
@@ -388,6 +411,9 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
         }
         // center：目标没了也把话说完，居中显示
       }
+
+      // 命中顺位要记账：首选失效却靠兜底撑住时，页面完全看不出来，只有数据知道
+      if (value.element && value.hitLevel >= 0) reportHit(value)
 
       saveProgress('started')
       emit({ type: 'step', state: snapshot(), resolved: value })

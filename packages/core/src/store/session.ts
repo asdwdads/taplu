@@ -1,4 +1,4 @@
-import type { GuideFlow, GuideMissReport, GuideProgress } from '../types'
+import type { GuideFlow, GuideHitReport, GuideMissReport, GuideProgress } from '../types'
 
 /**
  * 浏览器存储的最小接口。
@@ -29,6 +29,8 @@ export interface SessionStore {
   saveProgress(progress: GuideProgress): void
   reportMiss(report: GuideMissReport): void
   readonly misses: GuideMissReport[]
+  reportHit(report: GuideHitReport): void
+  readonly hits: GuideHitReport[]
   addFlow(flow: GuideFlow): void
 }
 
@@ -36,6 +38,7 @@ interface Snapshot {
   v: 1
   progress: Record<string, GuideProgress>
   misses: GuideMissReport[]
+  hits: GuideHitReport[]
 }
 
 const DEFAULT_TTL = 30 * 60 * 1000
@@ -86,19 +89,20 @@ export function createSessionStore(options: SessionStoreOptions = {}): SessionSt
   function read(): Snapshot {
     try {
       const raw = storage.getItem(dataKey)
-      if (!raw) return { v: 1, progress: {}, misses: [] }
+      if (!raw) return { v: 1, progress: {}, misses: [], hits: [] }
       const parsed = JSON.parse(raw) as Partial<Snapshot>
       if (!parsed || typeof parsed !== 'object' || !parsed.progress) {
-        return { v: 1, progress: {}, misses: [] }
+        return { v: 1, progress: {}, misses: [], hits: [] }
       }
       return {
         v: 1,
         progress: parsed.progress,
         misses: Array.isArray(parsed.misses) ? parsed.misses : [],
+        hits: Array.isArray(parsed.hits) ? parsed.hits : [],
       }
     } catch {
       // 数据被别的版本写坏 / JSON 截断：当作空进度，别白屏
-      return { v: 1, progress: {}, misses: [] }
+      return { v: 1, progress: {}, misses: [], hits: [] }
     }
   }
 
@@ -134,8 +138,17 @@ export function createSessionStore(options: SessionStoreOptions = {}): SessionSt
       if (snapshot.misses.length > MAX_MISSES) snapshot.misses.splice(0, snapshot.misses.length - MAX_MISSES)
       write(snapshot)
     },
+    reportHit(report: GuideHitReport): void {
+      const snapshot = read()
+      snapshot.hits.push(report)
+      if (snapshot.hits.length > MAX_MISSES) snapshot.hits.splice(0, snapshot.hits.length - MAX_MISSES)
+      write(snapshot)
+    },
     get misses(): GuideMissReport[] {
       return read().misses
+    },
+    get hits(): GuideHitReport[] {
+      return read().hits
     },
     addFlow(flow: GuideFlow): void {
       flows.set(flow.key, flow)

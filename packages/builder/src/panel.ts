@@ -1,4 +1,4 @@
-import type { GuideStep } from 'taplu'
+import { hitLevelLabel, type GuideStep, type HitStatsRow } from 'taplu'
 import { stepLabel, targetLabel, type BuilderDraft } from './draft'
 
 /**
@@ -24,6 +24,10 @@ export interface PanelCore {
   addCentered(): void
   exportJson(): string
   importJson(text: string): string | null
+  /** 锚点健康度排行（来自预览时的命中上报） */
+  hits(): HitStatsRow[]
+  /** 清掉排行榜历史 */
+  clearHits(): void
   notify(message: string, kind?: 'info' | 'error'): void
 }
 
@@ -140,6 +144,7 @@ export function createPanel(core: PanelCore): Panel {
     mkAction('预览', 'preview'),
     mkAction('停止', 'stop'),
     mkAction('清空', 'clear'),
+    mkAction('健康度', 'toggle-hits'),
   )
 
   const notice = mk('p', 'tb-notice')
@@ -161,7 +166,22 @@ export function createPanel(core: PanelCore): Panel {
   jsonActions.append(copyBtn, importBtn)
   jsonBox.append(jsonPre, jsonActions)
 
-  root.append(reopen, head, meta, actions, notice, list, form, jsonBox)
+  const hitsBox = mk('details', 'tb-hits')
+  hitsBox.append(mk('summary', undefined, '锚点健康度'))
+  const hitsHint = mk(
+    'p',
+    'tb-hits-hint',
+    '预览时每步都会记「第几顺位命中」。首选失效却靠兜底撑住的步骤会排在上面——页面看不出来，这份排行看得出来。',
+  )
+  const hitsBody = mk('div', 'tb-hits-body')
+  const hitsActions = mk('div', 'tb-json-actions')
+  const clearHitsBtn = mk('button', 'tb-btn', '清掉排行')
+  clearHitsBtn.type = 'button'
+  clearHitsBtn.dataset.op = 'clear-hits'
+  hitsActions.append(clearHitsBtn)
+  hitsBox.append(hitsHint, hitsBody, hitsActions)
+
+  root.append(reopen, head, meta, actions, notice, list, form, hitsBox, jsonBox)
 
   let formIndex = -1
 
@@ -393,10 +413,40 @@ export function createPanel(core: PanelCore): Panel {
     renderJson()
   }
 
+  // 命中上报里只有 stepId，得翻回草稿拿「作者看到的那个名字」；
+  // 没填标题的步骤用「第 N 步」兜底，作者在列表里看到的就是这个。
+  const stepTitleOf = (stepId: string): string => {
+    const index = core.draft.steps.findIndex((step) => step.id === stepId)
+    if (index < 0) return stepId
+    return stepLabel(core.draft.steps[index] as GuideStep, index)
+  }
+
+  const renderHits = (): void => {
+    hitsBody.textContent = ''
+    const rows = core.hits()
+    if (rows.length === 0) {
+      hitsBody.append(mk('p', 'tb-empty', '还没有采样。点「预览」走一遍，回来这里看哪几步正在靠兜底。'))
+      return
+    }
+    for (const row of rows) {
+      const risky = row.missed > 0 || row.degraded > 0
+      const item = mk('div', risky ? 'tb-hit risky' : 'tb-hit')
+      const head = mk('div', 'tb-hit-head')
+      head.append(
+        mk('strong', undefined, stepTitleOf(row.stepId)),
+        mk('span', 'tb-hit-level', hitLevelLabel(row.worstLevel)),
+      )
+      const detail = `${row.samples} 次 · 首选 ${row.fresh} · 兜底 ${row.degraded} · 落空 ${row.missed}`
+      item.append(head, mk('span', 'tb-hit-detail', detail))
+      hitsBody.append(item)
+    }
+  }
+
   const refresh = (): void => {
     renderMeta()
     renderList()
     if (formIndex !== core.selected || form.childElementCount === 0) renderForm()
+    renderHits()
     renderJson()
   }
 
@@ -434,6 +484,14 @@ export function createPanel(core: PanelCore): Panel {
       case 'clear':
         core.clear()
         return
+      case 'toggle-hits':
+        hitsBox.open = !hitsBox.open
+        if (hitsBox.open) renderHits()
+        return
+      case 'clear-hits':
+        core.clearHits()
+        renderHits()
+        return
       case 'select':
         core.select(index)
         return
@@ -468,6 +526,7 @@ export function createPanel(core: PanelCore): Panel {
   })
 
   renderMeta()
+  renderHits()
   renderJson()
 
   return {

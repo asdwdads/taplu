@@ -48,6 +48,10 @@ export type { PickOptions, PickedElement } from './picker/target'
 export { resolveTarget, waitForTarget, matchesExpect, isVisible } from './resolver'
 export type { ResolveOptions, ResolveResult, WaitOptions } from './resolver'
 
+/* 锚点健康度：把每次「第几顺位命中」攒成排行，找出正在烂的步骤 */
+export { summarizeHits, hitLevelLabel } from './stats'
+export type { HitStatsRow, SummarizeHitsOptions } from './stats'
+
 export type * from './types'
 
 /** 默认实例工厂的简写，等价于 `createGuide({ renderer: driverRenderer() })` */

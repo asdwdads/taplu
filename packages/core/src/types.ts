@@ -185,6 +185,23 @@ export interface GuideMissReport {
   at: number
 }
 
+/**
+ * 命中上报：这一步最终是「第几顺位」命中的。
+ *
+ * 0 = 首选候选命中（锚点健康），>0 = 靠后面的候选兜住了（说明首选已经失效），
+ * -1 不会出现在这里（全落空走 `reportMiss`）。配置台用它排「哪些步骤的锚点正在烂」。
+ */
+export interface GuideHitReport {
+  flowKey: string
+  flowVersion: number
+  stepId: string
+  route: string
+  hitLevel: number
+  /** 这一步一共配了几条候选，便于判断「降级到最后一跳」有多危险 */
+  candidateCount: number
+  at: number
+}
+
 /* ── 宿主注入的契约 ─────────────────────────────────────── */
 
 export interface GuideStore {
@@ -192,6 +209,8 @@ export interface GuideStore {
   getProgress(key: string): GuideProgress | null | Promise<GuideProgress | null>
   saveProgress(progress: GuideProgress): void | Promise<void>
   reportMiss?(report: GuideMissReport): void | Promise<void>
+  /** 可选：每步解析成功后的命中顺位，用于统计锚点健康度 */
+  reportHit?(report: GuideHitReport): void | Promise<void>
 }
 
 export interface GuideRouter {
@@ -289,6 +308,7 @@ export type GuideEvent =
   | { type: 'change'; state: GuideState }
   | { type: 'step'; state: GuideState; resolved: ResolvedStep }
   | { type: 'miss'; report: GuideMissReport }
+  | { type: 'hit'; report: GuideHitReport }
   | { type: 'end'; flowKey: string; reason: 'done' | 'skipped' | 'closed' | 'error' }
   | { type: 'error'; error: Error }
 

@@ -352,6 +352,72 @@
   gap: 8px;
 }
 
+/* 锚点健康度：只给「正在靠兜底」的步骤上色，健康的保持灰 */
+.tb-hits {
+  border-top: 1px solid #e5e8ef;
+  padding-top: 8px;
+}
+
+.tb-hits summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #1f2430;
+}
+
+.tb-hits-hint {
+  margin: 6px 0 8px;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: #86868b;
+}
+
+.tb-hits-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.tb-hit {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 9px;
+  border: 1px solid #e5e8ef;
+  border-radius: 8px;
+  background: #fbfcfe;
+}
+
+.tb-hit.risky {
+  border-color: #f2c46d;
+  background: #fffaf0;
+}
+
+.tb-hit-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #1f2430;
+}
+
+.tb-hit-level {
+  flex: none;
+  font-size: 11.5px;
+  color: #86868b;
+}
+
+.tb-hit.risky .tb-hit-level {
+  color: #a86b00;
+}
+
+.tb-hit-detail {
+  font-size: 11.5px;
+  color: #86868b;
+}
+
 @media (max-width: 720px) {
   .taplu-builder {
     width: 100%;

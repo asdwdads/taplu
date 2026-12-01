@@ -3,10 +3,15 @@ import {
   createMemoryStore,
   driverRenderer,
   pickElement,
+  summarizeHits,
   toStep,
   type GuideFlow,
+  type GuideHitReport,
   type GuideInstance,
+  type GuideMissReport,
   type GuideStep,
+  type GuideStore,
+  type HitStatsRow,
 } from 'taplu'
 import './builder.css'
 import {
@@ -56,10 +61,15 @@ export interface BuilderInstance {
   pick(replaceIndex?: number): Promise<boolean>
   preview(): Promise<void>
   stop(): void
+  /** 锚点健康度排行：预览时记下的命中顺位，最该修的在前 */
+  hits(): HitStatsRow[]
+  clearHits(): void
   on(event: BuilderEvent, handler: (payload?: unknown) => void): () => void
 }
 
 const DEFAULT_STORAGE_KEY = 'taplu:builder:draft'
+/** 命中上报最多留这么多条，够排行了，别把 localStorage 撑爆 */
+const MAX_HIT_REPORTS = 400
 
 interface StoredDraft {
   draft: BuilderDraft
@@ -76,6 +86,18 @@ function resolveMount(mount: BuilderOptions['mount']): Element {
   return document.body
 }
 
+function readHits(key: string | null): HitReport[] {
+  if (!key) return []
+  try {
+    const raw = window.localStorage.getItem(key)
+    if (!raw) return []
+    const parsed = JSON.parse(raw) as unknown
+    return Array.isArray(parsed) ? (parsed as HitReport[]) : []
+  } catch {
+    return []
+  }
+}
+
 function readStorage(key: string | null): StoredDraft | null {
   if (!key) return null
   try {
@@ -89,6 +111,8 @@ function readStorage(key: string | null): StoredDraft | null {
   }
 }
 
+type HitReport = GuideHitReport | GuideMissReport
+
 export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
   const storageKey = options.storageKey === undefined ? DEFAULT_STORAGE_KEY : options.storageKey
   const stored = readStorage(storageKey)
@@ -99,6 +123,32 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
 
   let selected = stored && stored.draft === draft ? stored.selected : 0
   selected = Math.max(0, Math.min(selected, draft.steps.length - 1))
+
+  const hitsKey = storageKey ? `${storageKey}:hits` : null
+  let hitLog: HitReport[] = readHits(hitsKey)
+
+  const rememberHit = (report: HitReport): void => {
+    hitLog.push(report)
+    if (hitLog.length > MAX_HIT_REPORTS) hitLog.splice(0, hitLog.length - MAX_HIT_REPORTS)
+    if (!hitsKey) return
+    try {
+      window.localStorage.setItem(hitsKey, JSON.stringify(hitLog))
+    } catch {
+      // 存不下就算了：排行是诊断用的，不该影响写教程
+    }
+  }
+
+  const hitRank = (): HitStatsRow[] => summarizeHits(hitLog)
+
+  const wipeHits = (): void => {
+    hitLog = []
+    if (!hitsKey) return
+    try {
+      window.localStorage.removeItem(hitsKey)
+    } catch {
+      // 同 rememberHit：清不掉不影响使用
+    }
+  }
 
   let guide: GuideInstance | null = null
   let destroyed = false
@@ -209,6 +259,12 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
         return `解析失败：${(error as Error).message}`
       }
     },
+    hits() {
+      return hitRank()
+    },
+    clearHits() {
+      wipeHits()
+    },
     notify(message: string, kind?: 'info' | 'error') {
       panel.notice(message, kind)
     },
@@ -302,7 +358,21 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
       }
       stopPreview()
       const flow = toFlow(draft)
-      const store = createMemoryStore({ flows: [flow] })
+      const memory = createMemoryStore({ flows: [flow] })
+      // 包一层只为记账：命中顺位和落空都落到排行榜里，预览结束后面板就能显示
+      const store: GuideStore = {
+        loadFlow: (key) => memory.loadFlow(key),
+        getProgress: (key) => memory.getProgress(key),
+        saveProgress: (progress) => memory.saveProgress(progress),
+        reportMiss: (report) => {
+          memory.reportMiss(report)
+          rememberHit(report)
+        },
+        reportHit: (report) => {
+          memory.reportHit(report)
+          rememberHit(report)
+        },
+      }
       guide = createGuide({ store, renderer: driverRenderer(), debug: true })
       guide.on('end', () => {
         panel.setPreviewing(false)
@@ -316,6 +386,14 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
     stop() {
       stopPreview()
       core.notify('已停止预览')
+    },
+
+    hits(): HitStatsRow[] {
+      return hitRank()
+    },
+
+    clearHits() {
+      wipeHits()
     },
 
     on(event, handler) {

@@ -1,4 +1,4 @@
-import type { GuideFlow, GuideMissReport, GuideProgress, GuideStore } from '../types'
+import type { GuideFlow, GuideHitReport, GuideMissReport, GuideProgress, GuideStore } from '../types'
 
 export interface HttpStoreOptions {
   /** 你的接口根地址，例如 `/api/guides` 或 `https://cfg.example.com/taplu` */
@@ -33,6 +33,7 @@ function trimBase(baseUrl: string): string {
  *   GET  {base}/progress/{key}     → GuideProgress | null
  *   POST {base}/progress           → 任意 2xx
  *   POST {base}/miss               → 任意 2xx
+ *   POST {base}/hit                → 任意 2xx
  *
  * 任何一次失败都不抛给宿主：读不到 flow 就当没有，写不进进度就当没写。
  * 引导本身不该因为配置接口抖一下就把用户卡住。
@@ -99,6 +100,9 @@ export function createHttpStore(options: HttpStoreOptions): HttpStore {
     },
     async reportMiss(report: GuideMissReport): Promise<void> {
       await postJson('/miss', report)
+    },
+    async reportHit(report: GuideHitReport): Promise<void> {
+      await postJson('/hit', report)
     },
   }
 }

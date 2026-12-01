@@ -333,14 +333,16 @@ interface GuideProgress {
 
 ```ts
 interface GuideStore {
-  loadFlow(key: string): Promise<GuideFlow | null>
-  listFlows(filter?: { route?: string }): Promise<GuideFlowSummary[]>
-  getProgress(flowKey: string): Promise<GuideProgress | null>
-  saveProgress(progress: GuideProgress): Promise<void>
-  // 选择器未命中的上报（可选实现；不实现就只走 onMiss 回调）
-  reportMiss?(miss: GuideMissReport): Promise<void>
+  loadFlow(key: string): GuideFlow | null | Promise<GuideFlow | null>
+  getProgress(flowKey: string): GuideProgress | null | Promise<GuideProgress | null>
+  saveProgress(progress: GuideProgress): void | Promise<void>
+  // 选择器全部落空时的上报（可选实现；不实现就只走 onMiss 回调）
+  reportMiss?(miss: GuideMissReport): void | Promise<void>
+  // 每步解析成功后的「第几顺位命中」（可选实现；不实现就不做锚点健康度）
+  reportHit?(hit: GuideHitReport): void | Promise<void>
 }
 
+// 列 flow 清单不是播放必需的，只有 httpStore 额外提供 listFlows(page?)
 interface GuideFlowSummary {
   key: string
   name: string
@@ -350,23 +352,36 @@ interface GuideFlowSummary {
 
 interface GuideMissReport {
   flowKey: string
-  flowVersion: number
+  stepVersion: number   // 对应 GuideFlow.version，用来判断「这条上报是不是旧版本留下的」
   stepId: string
   route: string
   triedSelectors: string[]      // 全部没命中的候选
-  hitLevel?: 'attr' | 'id' | 'name' | 'text' | 'path' | 'css'  // 命中时用了第几级
-  snapshot?: GuideTarget['snapshot']
+  hitLevel: number              // 落空固定为 -1
+  snapshot?: string
+  at: number
+}
+
+interface GuideHitReport {
+  flowKey: string
+  flowVersion: number
+  stepId: string
+  route: string
+  hitLevel: number       // 0 = 首选命中；n = 靠第 n+1 条候选兜住
+  candidateCount: number // 这一步配了几条候选
   at: number
 }
 ```
+
+> 两个上报是同一条链的两端：`reportHit` 说「这次靠兜底过了」，`reportMiss` 说「这次没过」。
+> 只记 miss 会漏掉最危险的那一类——**首选已经失效、但候选链还撑着，页面看起来一切正常**。
 
 内置实现：
 
 | 实现 | 包 | 说明 |
 |---|---|---|
-| `createMemoryStore()` | core | 默认。不持久化，测试和 demo 用 |
-| `createSessionStore()` | core | sessionStorage：进度与 miss 跟着标签页走，30 分钟 TTL；无痕模式下自动退回内存 |
-| `createHttpStore({baseUrl})` | core | 通用 REST：`GET {base}/flows?page=`、`GET {base}/flows/{key}`、`GET {base}/progress/{key}`、`POST {base}/progress`、`POST {base}/miss`。任何一次失败都静默降级，不抛给宿主 |
+| `createMemoryStore()` | core | 默认。不持久化，测试和 demo 用；`misses` / `hits` 数组可直接读出 |
+| `createSessionStore()` | core | sessionStorage：进度、miss、hit 跟着标签页走，30 分钟 TTL；无痕模式下自动退回内存 |
+| `createHttpStore({baseUrl})` | core | 通用 REST：`GET {base}/flows?page=`、`GET {base}/flows/{key}`、`GET {base}/progress/{key}`、`POST {base}/progress`、`POST {base}/miss`、`POST {base}/hit`。任何一次失败都静默降级，不抛给宿主 |
 | `createContinuationStore()` | core | 跨页续播便签，缺省存 sessionStorage（`taplu:continue`） |
 
 > 进度与便签都选 session 而不是 local：引导的「首次」语义是「这一趟第一次」，用户关掉标签页下次重新教反而更对。真要跨会话只弹一次，换成 `createHttpStore()` 自己判。
@@ -531,7 +546,7 @@ else                        -> 跳过这一步（continueOnMiss）
 - 元素必须可见：判定只看 `isConnected`、`display`、`visibility`，**不看 `getBoundingClientRect`**（jsdom 无布局，靠 rect 会把所有元素判成不可见，单元测试与 SSR 预览全废）。
 - 元素可能在 iframe 内：同源 iframe 要把 `document` 换成 iframe 的 document 再查（一等公民，写进内核）。
 - 元素可能在弹窗里且尚未打开：支持 `waitForElement`（`advance` 之前最多等 N 秒）。
-- 命中后若用了非第一级选择器，**也上报**（`hitLevel`），这是“该补 data-guide 了”的信号。
+- 命中后若用了非第一级选择器，**也上报**（`reportHit`，带 `hitLevel`），这是「该补 data-guide 了」的信号，见 7.2。
 
 ### 7.1 拾取器（反向操作）
 
@@ -563,6 +578,42 @@ isPicking(): boolean
 3. **提升只发生在 `data-guide` 上**：点容器里的文字，默认提到最近的 `data-guide` 祖先（4 层内），因为那是作者有意标注的语义块；按住 Alt 点选则精确到最里层。id 与文案不参与提升。
 4. **采集阶段绝不触发页面业务**：监听全部走 capture，`click` 一律 `preventDefault + stopPropagation`——「点一下这个删除按钮」在采集时不能真的把数据删了。
 5. **同一时刻只允许一个拾取会话**：新的 `pickElement()` 会取消上一次（旧 Promise 以 `null` 结束，调用方不会被吊死）；Esc / 右键 / `AbortSignal` 都能取消。
+
+### 7.2 锚点健康度（顺位排行）
+
+自愈让引导「不会因为改版就炸」，但代价是问题被藏起来了：降级到第三条候选仍然照着跑，
+页面上没人看得出来，直到最后一条候选也失配。所以每步都要记「这次是第几顺位命中的」。
+
+```ts
+summarizeHits(
+  reports: Array<GuideHitReport | GuideMissReport>,
+  options?: { limit?: number; minSamples?: number; onlyRisky?: boolean },
+): HitStatsRow[]
+
+interface HitStatsRow {
+  flowKey: string
+  stepId: string
+  samples: number   // 采样次数（含落空）
+  fresh: number     // 首选命中
+  degraded: number  // 靠兜底命中
+  missed: number    // 全落空
+  worstLevel: number // 0 = 一直首选；n = 曾降到第 n+1 顺位；-1 = 曾全落空
+  lastAt: number
+}
+
+hitLevelLabel(level: number): string  // '首选命中' / '第 n 顺位' / '未命中'
+```
+
+规则：
+
+1. **两个来源合流**：`reportHit` 与 `reportMiss` 一起进表，才能分清「一直健康」「一直靠兜底」「已经挂了」。
+2. **`worstLevel` 记得住最差**：一旦出现过落空就固定为 `-1`，后面的顺利命中不能把它洗白——历史污点正是要看的。
+3. **排序按「该修的程度」**：落空权重 100、兜底 10，同分看最近时间。
+4. **纯说明卡不计入**：没有 `target` 的居中步骤既不算命中也不算落空（`hitLevel = -2`）。
+5. **只做诊断，不影响播放**：统计出来的排行不会自动改 flow，要不要补 `data-guide` 由人决定。
+
+配置台的做法：预览时的 store 包一层记账（`reportHit` + `reportMiss` 都写进 `localStorage` 的
+`<storageKey>:hits`，上限 400 条），面板「锚点健康度」把排行画出来——预览走一遍就知道哪几步在靠兜底。
 
 ---
 
@@ -646,3 +697,6 @@ core 的构建产物：
 - **2026-12-01（M3）**：拾取器只采「能用 resolver 回验命中的候选」，命不中就丢弃——不留永远命不中的兜底。理由是候选链的价值在于「能用」，多一条永远错的候选只会让断链报告失真。
 - **2026-12-01（M3）**：点容器内的文字默认提升到最近的 `data-guide` 祖先（4 层内），Alt 点选不提升。理由是 `data-guide` 是作者有意标注的语义块，而 id/文案常落在叶子上。
 - **2026-12-01（M3）**：事件订阅同时支持 `on(handler)` 与 `on(type, handler)`；后者 `step` 事件额外给 `resolved`。理由是契约 5.3 早就这么写，而实现一度只有前者——契约优先，改实现。
+- **2026-12-01（M4b）**：命中顺位也上报（`reportHit` + `hit` 事件 + `POST {base}/hit`），而不只在落空时上报。理由是「首选失效但兜底撑住」是静默故障，只记 miss 等于把最危险的一类漏掉。
+- **2026-12-01（M4b）**：`worstLevel` 一旦出现落空就固定 `-1`，不被后续成功洗白。理由是排行是给维护者看「哪里曾经烂过」，历史污点不能自愈。
+- **2026-12-01（M4b）**：配置台的命中记账放在 builder 的 store 装饰层（`localStorage` 的 `<storageKey>:hits`，上限 400 条），不进内核。理由是 inner core 不该为某个审计面板引入持久化策略。
