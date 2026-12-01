@@ -27,7 +27,7 @@
 | 给 AI 与爬虫的结构化入口（llms.txt） | https://asdwdads.github.io/taplu/llms.txt |
 | 源码与问题反馈 | https://github.com/asdwdads/taplu |
 
-线上站点由 `.github/workflows/pages.yml` 在每次推送时构建并发布，来源是 `apps/demo/` 的演示页与三包产物，站点入口见 `scripts/build-site.mjs`。
+线上站点由 `.github/workflows/pages.yml` 在每次推送时构建并发布，来源是 `apps/demo/` 的演示页与三包产物，站点入口见 `scripts/build-site.mjs`；构建方式、校验清单与子路径注意事项见 [docs/14-部署-GitHubPages.md](docs/14-部署-GitHubPages.md)。
 
 ---
 
