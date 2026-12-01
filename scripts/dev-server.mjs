@@ -62,6 +62,31 @@ const server = createServer((req, res) => {
   createReadStream(target).pipe(res)
 })
 
-server.listen(PORT, HOST, () => {
-  console.log(`TapLu playground → http://${HOST}:${PORT}/apps/playground/`)
-})
+const PAGES = [
+  ['/apps/playground/', '验收台'],
+  ['/apps/playground/builder.html', '配置台（宿主页）'],
+  ['/apps/demo/', '演示站与文档'],
+  ['/apps/demo-vue/', 'Vue 3 示例'],
+]
+
+/** 端口被占就顺延试，最多 10 个；全占才报错退出。 */
+function listenAt(port, attempts = 10) {
+  server.once('error', (err) => {
+    if (err.code === 'EADDRINUSE' && attempts > 1) {
+      console.log(`${HOST}:${port} 已被占用，换下一个端口`)
+      listenAt(port + 1, attempts - 1)
+      return
+    }
+    if (err.code === 'EADDRINUSE') {
+      console.error(`${HOST}:${port} 起不来：端口一直被占着。可以先关掉旧的 dev server，或用 PORT=5000 node scripts/dev-server.mjs 指定端口。`)
+      process.exit(1)
+    }
+    throw err
+  })
+  server.listen(port, HOST, () => {
+    console.log(`TapLu 本地服务 → http://${HOST}:${port}/`)
+    for (const [path, label] of PAGES) console.log(`  · ${label}：http://${HOST}:${port}${path}`)
+  })
+}
+
+listenAt(PORT)
