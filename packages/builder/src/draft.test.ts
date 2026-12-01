@@ -87,7 +87,7 @@ describe('与 GuideFlow 互转', () => {
   it('空名称与空 key 回落到缺省值', () => {
     const draft = createDraft({ name: '   ', key: '  ' })
     const flow = toFlow(draft)
-    expect(flow.name).toBe('未命名引导')
+    expect(flow.name).toBe('未命名流程')
     expect(flow.key).toBe('draft-flow')
     expect(flow.steps).toEqual([])
   })
@@ -128,7 +128,7 @@ describe('列表文案', () => {
   })
 
   it('目标摘要取第一条候选，长表达式截断', () => {
-    expect(targetLabel({ id: 'a' })).toBe('无目标（居中卡片）')
+    expect(targetLabel({ id: 'a' })).toBe('无锚点（居中步骤）')
     expect(
       targetLabel({
         id: 'a',

@@ -1,6 +1,6 @@
 # TapLu · 踏路
 
-> 给任何网页加一层「一步步教用户怎么操作」的引导。一个 JS 文件 + 一份 JSON，零部署。
+> 在任意网页上播放分步操作引导。一个 JavaScript 文件与一份 JSON 配置，无需部署后端。
 
 <p>
   <img alt="license" src="https://img.shields.io/badge/license-Apache--2.0-blue.svg">
@@ -15,11 +15,11 @@
 
 ## 这是什么
 
-TapLu 是一个**页面内交互式引导**的运行时：你把「先点这里、再填这个、然后点发布」写成一份 JSON，它负责在真实页面上高亮元素、挡住其余部分、弹出解说、等用户真的点了才走下一步。
+TapLu 是页面内交互式引导的运行时。将操作顺序写成一份 JSON，它在真实页面上高亮目标元素、遮挡其余区域、显示说明，并在用户完成指定操作后进入下一步。
 
-它不假装自己是平台：没有后台、没有数据库、不用注册账号、不用 Docker。配置从哪来由你决定——一起来的 `memoryStore(flow)`，或者你自己的接口 `httpStore('/api/guides')`。
+TapLu 不包含平台侧组件：没有后台、数据库、账号体系，也不需要 Docker。引导配置的来源由接入方决定：随包提供的 `memoryStore(flow)`，或自建接口的 `httpStore('/api/guides')`。
 
-**当前状态：M4（可视化配置台）、M4b（锚点健康度排行）、M5（演示站与文档）、M6a（跨页编辑与 iframe 预览）、M6b（Vue 适配层）、M7a（只教一次）、M7b（参考后端）已跑通。** 契约见 [docs/01-契约-数据模型与API.md](docs/01-契约-数据模型与API.md)，验收记录见 [docs/02-验收-M1内核.md](docs/02-验收-M1内核.md)、[docs/03-验收-M2跨页.md](docs/03-验收-M2跨页.md)、[docs/04-验收-M3拾取器.md](docs/04-验收-M3拾取器.md)、[docs/05-验收-M4配置台.md](docs/05-验收-M4配置台.md)、[docs/06-验收-M4b锚点健康度.md](docs/06-验收-M4b锚点健康度.md)、[docs/07-验收-M5门面.md](docs/07-验收-M5门面.md)、[docs/08-验收-M6跨页与iframe.md](docs/08-验收-M6跨页与iframe.md)、[docs/09-验收-M6b-Vue适配层.md](docs/09-验收-M6b-Vue适配层.md)、[docs/10-验收-M7a只教一次.md](docs/10-验收-M7a只教一次.md)、[docs/11-验收-M7b参考后端.md](docs/11-验收-M7b参考后端.md)。现在能做的：一份 JSON + 一个 `<script>`，在真实页面上高亮元素、弹解说、只在用户真点了目标才走下一步、元素改版时沿候选链降级；一条引导走完可以在**下一页接着放**（`sessionStorage` 便签，30 分钟窗口）；写教程时不用手写选择器，`pickElement()` 点一下元素就把候选链采回来；配置台 `@taplu/builder` 往页面里挂一个浮动抽屉，拾取 → 填文案 → 立即预览 → 导出或粘贴导入，草稿存在本机；面板里能直接写「走完之后接着教下一页」（flow key + 路径 + 是否带上状态），跨页不再需要手改 JSON；预览走过的每一步都会记下「第几顺位命中」，面板里的**锚点健康度**把「首选已失效、只靠兜底撑着」的步骤排到最前面。被引导的页面在**同源 iframe** 里也能配置与预览——配置台会往 iframe 注入一份播放器，让遮罩画在它自己的文档里。0.1.0 之前请勿在生产环境依赖。
+**当前状态：M4（可视化配置台）、M4b（锚点健康度排行）、M5（演示站与文档）、M6a（跨页编辑与 iframe 预览）、M6b（Vue 适配层）、M7a（只教一次）、M7b（参考后端）已跑通。** 契约见 [docs/01-契约-数据模型与API.md](docs/01-契约-数据模型与API.md)，中文用词基准见 [docs/00-术语表.md](docs/00-术语表.md)，验收记录见 [docs/02-验收-M1内核.md](docs/02-验收-M1内核.md)、[docs/03-验收-M2跨页.md](docs/03-验收-M2跨页.md)、[docs/04-验收-M3拾取器.md](docs/04-验收-M3拾取器.md)、[docs/05-验收-M4配置台.md](docs/05-验收-M4配置台.md)、[docs/06-验收-M4b锚点健康度.md](docs/06-验收-M4b锚点健康度.md)、[docs/07-验收-M5门面.md](docs/07-验收-M5门面.md)、[docs/08-验收-M6跨页与iframe.md](docs/08-验收-M6跨页与iframe.md)、[docs/09-验收-M6b-Vue适配层.md](docs/09-验收-M6b-Vue适配层.md)、[docs/10-验收-M7a只教一次.md](docs/10-验收-M7a只教一次.md)、[docs/11-验收-M7b参考后端.md](docs/11-验收-M7b参考后端.md)。当前能力：一份 JSON 加一个 `<script>` 即可在真实页面上高亮元素、显示说明、要求用户完成指定操作后才进入下一步，并在元素改版时沿候选链降级；一条引导走完可以在**下一页接着放**（`sessionStorage` 便签，30 分钟窗口）；写教程时不用手写选择器，`pickElement()` 点一下元素就把候选链采回来；配置台 `@taplu/builder` 往页面里挂一个浮动抽屉，拾取 → 填文案 → 立即预览 → 导出或粘贴导入，草稿存在本机；面板里能直接写「走完之后接着教下一页」（flow key + 路径 + 是否带上状态），跨页不再需要手改 JSON；预览走过的每一步都会记下「第几顺位命中」，面板里的**锚点健康度**把「首选已失效、只靠兜底撑着」的步骤排到最前面。对被引导页面位于**同源 iframe** 内的场景，配置台会向 iframe 注入播放器，使遮罩渲染在所在文档中，配置与预览均可用。0.1.0 之前请勿用于生产环境。
 
 想直接看效果：`node scripts/dev-server.mjs`，打开 `http://127.0.0.1:4173/apps/demo/` —— 门面页、一条真的跨页引导（`apps/demo/tour/create.html` → `settings.html`）、配置台（`apps/demo/builder.html`）、iframe 里的配置与预览（`apps/demo/builder-frame.html`）、Vue 示例（`apps/demo-vue/`）、只教一次（`apps/demo/once.html`）、服务端记录（`apps/demo/server.html`，需先跑 `node apps/store-server/server.mjs`）、文档（`apps/demo/docs.html`）都在那里。
 
@@ -27,27 +27,27 @@ TapLu 是一个**页面内交互式引导**的运行时：你把「先点这里�
 
 ## 为什么又造一个
 
-写教程的三种死法：
+自行编写教程的三种常见失效方式：
 
-1. **截图教程**——产品一改版，图就过期了，而且用户根本不看文档。
-2. **录屏/GIF**——只能看不能做，用户看完还是卡在同一步。
-3. **在代码里硬编码一套引导**——第一次能跑，第二次产品改结构就断，且换一个系统要重写。
+1. **截图教程**：界面改动后图示即失效，且用户通常不会阅读文档。
+2. **录屏与 GIF**：只可观看、无法操作，用户看完仍停在同一处。
+3. **在代码中硬编码引导**：首次可用，界面结构变动后即中断，迁移到其他系统需重写。
 
-市面上已有的东西，两条路都走偏了：
+现有方案分为两类，各有其局限：
 
 | 类型 | 代表 | 问题 |
 |---|---|---|
-| SaaS 平台 | Userflow、Appcues | 数据在别人服务器、按 MAU 收费、要埋 SDK 和账号体系 |
-| 开源平台 | [Usertour](https://github.com/usertour/usertour) | 自托管要 Docker + 数据库 + 账号，仍然是一整个平台；`ee` 目录另有许可 |
-| 前端库 | [driver.js](https://driver.js.org)、[Intro.js](https://introjs.com)、[Shepherd](https://shepherdjs.dev) | 只能玩**当前页面上已经存在**的元素；跨页就断；元素一改版就找不到，报错还得你自己兜 |
+| SaaS 平台 | Userflow、Appcues | 数据存放于服务商侧、按 MAU 计费、需引入 SDK 并建立账号体系 |
+| 开源平台 | [Usertour](https://github.com/usertour/usertour) | 自托管需 Docker、数据库与账号体系，仍属完整平台；`ee` 目录另有许可 |
+| 前端库 | [driver.js](https://driver.js.org)、[Intro.js](https://introjs.com)、[Shepherd](https://shepherdjs.dev) | 仅作用于**当前页面已存在**的元素；跨页中断；界面改动后无法定位，异常需接入方自行处理 |
 
-TapLu 想占的位置是这中间那一格：**库的部署成本，平台的能力边界**。
+TapLu 的定位介于两类方案之间：**库的部署成本，平台的能力边界**。
 
 ---
 
 ## 它长什么样
 
-> 演示 GIF 待补（`docs/assets/demo.gif`）。在能跑之前不放假的截图。
+> 演示 GIF 待补（`docs/assets/demo.gif`）。在具备可运行版本之前，不放示意性截图。
 
 一个引导步骤由这些东西组成：
 
@@ -64,7 +64,7 @@ TapLu 想占的位置是这中间那一格：**库的部署成本，平台的能
   },
   "placement": "bottom",
   "content": {
-    "title": "先上传你的表格",
+    "title": "先上传表格",
     "body": "第一行要是表头，日期和姓名各占一列就行。",
     "blocks": [{ "type": "image", "src": "/guide/upload.png" }]
   },
@@ -77,7 +77,7 @@ TapLu 想占的位置是这中间那一格：**库的部署成本，平台的能
 }
 ```
 
-`allow` 那几行合起来就是「只能点下一步才能继续」：`skip:false` + `clickOutside:'block'` + `close:false`。
+`allow` 以下三项组合表示「只能点击下一步继续」：`skip:false` + `clickOutside:'block'` + `close:false`。
 
 ---
 
@@ -85,7 +85,7 @@ TapLu 想占的位置是这中间那一格：**库的部署成本，平台的能
 
 ### 方式一：HTML 里一行 `<script>`
 
-任何后端都行——PHP、Java、Django、静态站、甚至一个挂在别人系统里的 iframe：
+适用于任意后端（PHP、Java、Django、静态站点），也可用于嵌入其他系统的 iframe：
 
 ```html
 <link rel="stylesheet" href="https://unpkg.com/taplu/dist/taplu.css">
@@ -110,7 +110,7 @@ TapLu 想占的位置是这中间那一格：**库的部署成本，平台的能
 </script>
 ```
 
-全局变量就是 `TapLu`，没有别的依赖，也不需要构建工具。
+浏览器全局变量为 `TapLu`，无其他运行时依赖，也不需要构建工具。
 
 ### 方式二：npm + Vue / React
 
@@ -135,7 +135,7 @@ guide.on('step', ({ state, resolved }) => { /* 一行转成 ref 就行 */ })
 guide.on('end', ({ reason }) => { /* 只有 reason === 'done' 才该写"已完成" */ })
 ```
 
-**TapLu 只做薄包装，不绑框架。** 内核是纯 TS + DOM，零框架依赖，事件回调带完整快照（`{ index, total, step, canPrev, canNext }`）。
+**TapLu 为薄包装层，不绑定框架。** 内核使用 TypeScript 与原生 DOM，无框架依赖；事件回调携带完整状态快照（`{ index, total, step, canPrev, canNext }`）。
 
 ### 方式三：Vue 3 里用 `useGuide`
 
@@ -162,7 +162,7 @@ import { getGuide } from '@taplu/vue'
 getGuide({ id: 'publish' })?.next()
 ```
 
-适配层只做一件事：**把实例放在组件外面**。组件卸载只摘监听，引导继续等下一页——跨页续播因此不会被框架生命周期切断。示例见 `apps/demo-vue/`（不打包，浏览器直接加载 ESM 产物）。
+适配层只负责一件事：**将实例置于组件之外**。组件卸载时仅移除监听，引导实例仍可延续到下一页，跨页续播不受框架生命周期影响。示例见 `apps/demo-vue/`（不经过打包，浏览器直接加载 ESM 产物）。
 
 ### 「只教一次」怎么写
 
@@ -175,11 +175,11 @@ guide.start('publish')         // 用户点「重看一遍」走这里，不受�
 store.reset('publish')         // 「清记录」＝重新当新用户
 ```
 
-看得到的效果：`apps/demo/once.html`（第一次进来自动教三步，刷新后不再弹，点「清掉记录」又变新人）。
+可直接观察的效果：`apps/demo/once.html`（首次进入自动播放三步，刷新后不再弹出，点击「清掉记录」后恢复为未观看状态）。
 
 ### 按人记：换成服务端
 
-localStorage 只认设备。要让记录跟着账号走，把 store 换成 `createHttpStore()`，指向自己的接口：
+localStorage 的记录只对应单台设备。若需按账号记录，改用 `createHttpStore()` 指向自建接口：
 
 ```js
 const store = TapLu.createHttpStore({
@@ -188,7 +188,7 @@ const store = TapLu.createHttpStore({
 })
 ```
 
-六个端点的约定见契约第 4 节。仓库里带了一份零依赖的参考实现，可以直接跑起来看：
+六个端点的约定见契约第 4 节。仓库内提供零依赖参考实现，可直接启动验证：
 
 ```bash
 node apps/store-server/server.mjs          # 等价于 pnpm serve:api
@@ -206,8 +206,8 @@ if (picked) {
 }
 ```
 
-按住 `Alt` 点选可以精确到最里层元素；不按则提升到最近的 `data-guide` 容器——
-因为作者标了 `data-guide`，就是想讲那整块。
+按住 `Alt` 点选可精确到最内层元素；不按 `Alt` 时提升到最近的 `data-guide` 容器，
+因为标注 `data-guide` 即表示该容器为讲解对象。
 
 ### 不想手写 JSON：挂上配置台
 
@@ -223,10 +223,10 @@ if (picked) {
 </script>
 ```
 
-配置台是**注入到页面里的浮动抽屉**，不是 iframe 后台：driver.js 只能在它所在的
-document 里画遮罩。若要配置 iframe 里的页面，就把 `frame` 交给它——它会往 iframe
-注入一份 `taplu.iife.js` 与 `taplu.css`，让播放器在那边自己画。代价是它和被引导的页面同源同窗口，
-好处是「拾取 → 填文案 → 立刻预览」是一条闭环，不用来回切换。
+配置台是**注入页面的浮动抽屉**，不是 iframe 后台：driver.js 只能在自身所在的
+文档内渲染遮罩。若被引导页面位于 iframe 内，将 `frame` 传给配置台，它会向 iframe
+注入 `taplu.iife.js` 与 `taplu.css`，由播放器在该文档内渲染。该方式要求与目标页面同源、同窗口，
+换取的是「拾取 → 填文案 → 立即预览」的完整闭环，无需切换窗口。
 
 ---
 
@@ -255,34 +255,34 @@ document 里画遮罩。若要配置 iframe 里的页面，就把 `frame` 交给
 | 无障碍（焦点陷落、`aria-live`、键盘操作） | 待设计 |
 | 多语言文案 | 待设计 |
 
-「状态」这一栏写「已实现」代表 playground 里跑过并留了截图、「契约已定」代表设计定稿但还没写，「待设计」代表还没想清楚——不做进度表演。
+「状态」一列中，「已实现」表示在验收台中跑通并留有截图；「契约已定」表示设计已定稿、尚未实现；「待设计」表示设计未定。不标注夸大进度。
 
 ---
 
 ## 跟别人比，差在哪
 
-**① 选择器不是一条，是一条链。**
-点选器记录元素时，不只记一条 `div.a > div:nth-child(3) > button`，而是同时记住 `data-guide`、`id`、`aria-label`、稳定文本、结构路径。产品改版后结构变了，前面的候选失效，后面的接上——引导不会一声不响地断在半路。真的全失效了，它会**上报**（哪一步、哪个页面、试过哪些选择器），而不是只在控制台打一行没人看的 warn。
+**① 定位方式是一条候选链，而非单条选择器。**
+拾取元素时不会只记录 `div.a > div:nth-child(3) > button` 这样的路径，而是同时记录 `data-guide`、`id`、`aria-label`、稳定文本与结构路径。界面改版导致前面的候选失效时，后续候选会接替，引导不会在无提示的情况下中断。全部候选失效时，它会**上报**（哪一步、哪个页面、尝试过哪些选择器），而不是仅在控制台输出一条警告。
 
-竞品的做法通常是让你手动写 `data-tour="step-2"` 并祈祷后人别删。我们把这件事反过来：**断链是产品迭代的必然，把它变成可观测的数据才是解法。**
+常见做法是手动维护 `data-tour="step-2"` 这类属性，并要求后续改动不要删除。TapLu 的处理方式相反：**断链是产品迭代的必然结果，将其转化为可观测的数据才是解法。**
 
-**② 零部署。** 平台级的竞品要你 `docker compose up` 起一套服务，还要建账号、配项目、装 SDK。TapLu 是「下载一个文件、写一份 JSON」。
+**② 无需部署。** 平台类方案需要 `docker compose up` 启动服务，并建立账号、配置项目、引入 SDK。TapLu 只需引入一个文件并编写一份 JSON。
 
-**③ 拾取器在页面里，不在浏览器扩展里。** Usertour 的 OpenPicker 是 Chrome 扩展（装扩展 → 开新标签 → 回填配置），我们是 `guide.enterPickMode()`，点一下就生成步骤。
+**③ 拾取器运行在页面内，不依赖浏览器扩展。** Usertour 的 OpenPicker 为 Chrome 扩展（需安装扩展、新开标签、回填配置）；TapLu 使用 `guide.enterPickMode()`，在页面内点击元素即可生成步骤。
 
-**④ iframe / web-view 是一等公民。** 企业后台大量活在小程序 `<web-view>` 和 iframe 里，那些「在顶层窗口找元素」的方案在那里全废。
+**④ iframe 与 web-view 属一等支持场景。** 企业后台大量运行在小程序 `<web-view>` 与 iframe 中，仅在顶层窗口查找元素的方案在该场景下不可用。
 
-**⑤ 中文场景。** 文案排版、直出国内 CDN、离线可用、不需要翻墙。
+**⑤ 面向中文使用场景。** 中文排版、国内 CDN 直出、可离线运行、无需额外网络条件。
 
 ---
 
 ## 设计原则
 
-1. **绝不阻断宿主页面。** 引导自己出错（元素找不到、JSON 格式不对、主题色写错）时，最坏结果是不出现，不是白屏。所有内部异常 `try/catch` 后 `console.warn` 并与宿主无关。
-2. **绝不锁死用户。** 除非配置明确要求「只能点下一步」，用户永远有路可退——`ESC`、点遮罩、关按钮。
-3. **数据坏了不白屏。** JSON 校验失败 → 不播放 + 一条清晰的报错，页面照常能用。
-4. **一页一 flow。** 同一页面同时只播放一条，其余排队。
-5. **只有真的走完才写「已完成」。** 中途关闭不算，避免用户下次再也不弹。
+1. **不阻断宿主页面。** 引导自身出错（元素未找到、JSON 格式错误、主题色取值非法）时，最坏结果为不显示，不会导致白屏。所有内部异常经 `try/catch` 后输出 `console.warn`，不影响宿主。
+2. **不剥夺退出路径。** 除配置明确要求「只能点击下一步」的情况外，用户始终可通过 `ESC`、点击遮罩或关闭按钮退出。
+3. **数据异常不影响页面。** JSON 校验失败时不播放引导，并给出明确错误信息，页面功能正常。
+4. **单页单流程。** 同一页面同时只播放一条引导，其余排队等待。
+5. **仅完整走完才记录为已完成。** 中途关闭不计入，避免后续不再弹出。
 
 ---
 
@@ -301,16 +301,16 @@ document 里画遮罩。若要配置 iframe 里的页面，就把 `frame` 交给
               └──────┬──────┘   └──────────────┘
                      │
         ┌────────────▼─────────────┐
-        │  store（你提供）          │  memory / localStorage / HTTP
+        │  store（由接入方提供）    │  memory / localStorage / HTTP
         │  loadFlow saveProgress …  │
         └──────────────────────────┘
 ```
 
-`renderer` 是一层接口（`mount/show/hide/destroy`），第一版用 [driver.js](https://driver.js.org)（MIT、零依赖）实现高亮与气泡；接口隔开意味着将来换自研渲染层不动上层一行。
+`renderer` 是一层接口（`mount/show/hide/destroy`），当前版本使用 [driver.js](https://driver.js.org)（MIT、零依赖）实现高亮与气泡；接口隔离意味着后续替换为自研渲染层时，上层代码无需改动。
 
-代价写在明处：driver.js **已被打进产物**，所以 IIFE 是 61.25KB（gzip 21.01KB）、ESM 78.60KB（gzip 23.14KB），而不是「十几 KB 的小库」。我们认为这笔账划算——自己写一套稳定可靠的遮罩挖洞 + 气泡定位 + 滚动跟随，至少要踩两个月浏览器差异。想甩掉它，实现一个二十行的自定义 `renderer` 即可。
+代价需明确说明：driver.js **已打进产物**，IIFE 为 61.25KB（gzip 21.01KB）、ESM 为 78.60KB（gzip 23.14KB），不属于十几 KB 的轻量库。权衡结果是划算的——自行实现稳定的遮罩挖空、气泡定位与滚动跟随，通常需要数月处理浏览器差异。如需移除该依赖，实现一个约二十行的自定义 `renderer` 即可。
 
-> 顺带说明许可选择：`Intro.js` 与 `Shepherd.js` 16.x 都是 **AGPL-3.0**，商业项目引入会有传染风险，因此**不引入、不参考其源码**。TapLu 内核用 Apache-2.0（带专利授权），第三方只碰 MIT。
+> 许可说明：`Intro.js` 与 `Shepherd.js` 16.x 均为 **AGPL-3.0**，商业项目引入存在传染风险，因此**不引入，也不参考其源码**。TapLu 内核采用 Apache-2.0（含专利授权），第三方依赖仅使用 MIT。
 
 ---
 
@@ -330,22 +330,22 @@ document 里画遮罩。若要配置 iframe 里的页面，就把 `frame` 交给
 - [ ] **M6c 生态**：React 示例、多分支 flow（等真实需求定 `when` 的形状）
 - [x] **M7b 参考后端**：`apps/store-server/`（零依赖，六个端点 + 静态服务），演示页 `apps/demo/server.html`
 
-验收样例不用玩具页面：拿真实系统的「新建查分活动 → 设置 → 发布」这条线跑通。
+验收使用真实业务页面，而非示例页面：以「新建查分活动 → 设置 → 发布」这条实际流程跑通。
 
 ---
 
 ## 名字
 
-**Tap**（点）+ **Lu**（路）：点着点着，路就出来了。中文写作**踏路**。
+**Tap**（点）+ **Lu**（路）：从点到路。中文名**踏路**。
 
 ---
 
 ## 参与
 
-- 提 Bug / 要功能：用 [Issue 模板](.github/ISSUE_TEMPLATE)
-- 改代码：先看 [CONTRIBUTING.md](CONTRIBUTING.md)，PR 前请跑 `pnpm lint && pnpm test`
+- 缺陷与功能请求：使用 [Issue 模板](.github/ISSUE_TEMPLATE)
+- 修改代码：先阅读 [CONTRIBUTING.md](CONTRIBUTING.md)，PR 前请执行 `pnpm lint && pnpm test`
 - 交流请遵守 [行为准则](CODE_OF_CONDUCT.md)
-- 安全问题请走私密渠道，见 [SECURITY.md](SECURITY.md)
+- 安全问题请通过私密渠道报告，见 [SECURITY.md](SECURITY.md)
 
 ## 许可
 

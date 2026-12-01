@@ -16,23 +16,23 @@ import {
 } from 'taplu'
 
 /**
- * 一个进程里可能同时存在多条引导（比如「新手引导」和「新功能提示」各走各的），
- * 但同一条引导必须**只有一个实例**——它要跨路由活着，不能跟着组件生灭。
- * 所以这里按 id 缓存：组件卸载只摘监听，实例留在缓存里等下一屏接着用。
+ * 一个页面中可能同时存在多条引导流程（例如「新手引导」与「新功能提示」各自独立），
+ * 但同一条流程必须**只有一个实例**：它需要在路由切换后继续存活，不随组件销毁。
+ * 因此按 id 缓存：组件卸载只移除监听，实例保留在缓存中供后续页面复用。
  */
 const registry = new Map<string, GuideInstance>()
 
 export interface UseGuideOptions extends GuideInstanceOptions {
-  /** 同一条引导的缓存键，缺省 `default`。两处要各走各的就给不同的 id */
+  /** 同一条引导流程的缓存键，缺省 `default`；多处需要独立实例时传入不同的 id */
   id?: string
-  /** 挂载时若有跨页便签就自动续上，缺省 true */
+  /** 挂载时若存在跨页续播便签则自动续播，缺省 true */
   autoResume?: boolean
 }
 
 /**
- * 拿到（或创建）某条引导的实例。SSR 下没有 window，返回 null。
+ * 获取或创建某条引导流程的实例。SSR 环境下没有 window，返回 null。
  *
- * 单独导出是给「不在 setup 里但也要控制引导」的场景用的（比如路由守卫、全局命令）。
+ * 单独导出用于无法在 setup 内操作引导的场景，例如路由守卫与全局命令。
  */
 export function getGuide(options: UseGuideOptions = {}): GuideInstance | null {
   if (typeof window === 'undefined') return null
@@ -50,7 +50,7 @@ export function getGuide(options: UseGuideOptions = {}): GuideInstance | null {
   return instance
 }
 
-/** 丢掉缓存的实例（测试与「彻底重置」用）。会 destroy 对应的播放层。 */
+/** 移除缓存的实例，用于测试与彻底重置。会调用对应实例的 destroy。 */
 export function disposeGuide(id = 'default'): void {
   const instance = registry.get(id)
   if (!instance) return
@@ -59,7 +59,7 @@ export function disposeGuide(id = 'default'): void {
 }
 
 export interface UseGuideReturns {
-  /** 原始实例；SSR 下为 null */
+  /** 原始实例；SSR 环境下为 null */
   guide: GuideInstance | null
   /** 当前状态快照，随 change 事件更新 */
   state: Ref<GuideState | null>
@@ -70,7 +70,7 @@ export interface UseGuideReturns {
   total: ComputedRef<number>
   canPrev: ComputedRef<boolean>
   canNext: ComputedRef<boolean>
-  /** 开始（不传 key 时优先续播便签） */
+  /** 开始引导流程（不传 key 时优先续播便签） */
   start: (flowKey?: string) => void
   resume: () => Promise<boolean>
   next: () => void
@@ -81,17 +81,18 @@ export interface UseGuideReturns {
 }
 
 /**
- * 把引导接进 Vue 组件。
+ * 将引导接入 Vue 组件。
  *
- * 三件事刻意分开：内核（框架无关）→ 实例（本文件的 registry，跨路由存活）→ 这个 hook
- * （只把事件翻成 ref，卸载时只摘监听）。所以换路由不会把引导拆掉，跨页续播照常。
+ * 三层职责分开：内核（与框架无关）、实例（本文件的 registry，跨路由存活）、
+ * 本 hook（仅将事件转换为 ref，卸载时只移除监听）。因此切换路由不会销毁引导，
+ * 跨页续播仍可正常工作。
  */
 export function useGuide(options: UseGuideOptions = {}): UseGuideReturns {
   const guide = getGuide(options)
   const state = shallowRef<GuideState | null>(guide ? guide.state() : null)
   const step = shallowRef<GuideStep | null>(guide ? guide.state().step : null)
 
-  // 只在组件里挂监听；在组件外用 useGuide 就只拿到 refs 与命令，不会有副作用。
+  // 仅在组件内注册监听；在组件外使用 useGuide 只返回 refs 与命令，不产生副作用。
   if (guide && getCurrentInstance()) {
     let offs: Array<() => void> = []
 

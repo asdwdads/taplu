@@ -86,7 +86,7 @@ describe('事件订阅', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
     guide.on('step', () => {
-      throw new Error('宿主代码炸了')
+      throw new Error('宿主代码抛出异常')
     })
 
     await expect(guide.startFlow(flow)).resolves.toBe(true)

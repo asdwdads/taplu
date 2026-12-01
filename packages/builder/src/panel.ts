@@ -2,12 +2,12 @@ import { hitLevelLabel, type GuideStep, type HitStatsRow } from 'taplu'
 import { stepLabel, targetLabel, type BuilderDraft } from './draft'
 
 /**
- * 配置台的面板：纯 DOM，没有框架。
+ * 配置台面板：仅使用原生 DOM，不依赖框架。
  *
- * 三条自我约束：
- *   1. 所有用户输入走 textContent / value，不拼 innerHTML —— 贴进来的 JSON 不能变成脚本；
- *   2. 面板自己不留状态，草稿只在 BuilderDraft 里，面板只负责「画」和「把事件转成调用」；
- *   3. 预览时整块收起来，否则它会盖在 driver.js 的遮罩之上。
+ * 三条约束：
+ *   1. 所有用户输入经 textContent / value 写入，不拼接 innerHTML，避免粘贴的 JSON 被执行；
+ *   2. 面板不保存状态，草稿只存在于 BuilderDraft 中，面板仅负责渲染与转发事件；
+ *   3. 预览期间整块收起，否则会覆盖在 driver.js 的遮罩之上。
  */
 export interface PanelCore {
   readonly draft: BuilderDraft
@@ -24,9 +24,9 @@ export interface PanelCore {
   addCentered(): void
   exportJson(): string
   importJson(text: string): string | null
-  /** 锚点健康度排行（来自预览时的命中上报） */
+  /** 锚点健康度统计（来自预览时的命中上报） */
   hits(): HitStatsRow[]
-  /** 清掉排行榜历史 */
+  /** 清空锚点健康度统计 */
   clearHits(): void
   notify(message: string, kind?: 'info' | 'error'): void
 }
@@ -49,14 +49,14 @@ const PLACEMENTS: Array<[string, string]> = [
 
 const OUTSIDE: Array<[string, string]> = [
   ['ignore', '忽略（不响应）'],
-  ['skip', '点一下跳过'],
-  ['block', '拦下来（必须点目标）'],
+  ['skip', '单击跳过'],
+  ['block', '拦截（仅可点击锚点）'],
 ]
 
 const ON_MISS: Array<[string, string]> = [
-  ['skip', '跳过这一步'],
-  ['center', '居中照常显示'],
-  ['abort', '中止整条引导'],
+  ['skip', '跳过该步骤'],
+  ['center', '居中显示'],
+  ['abort', '中止引导流程'],
 ]
 
 const ADVANCE_EVENTS: Array<[string, string]> = [
@@ -68,7 +68,7 @@ const ADVANCE_EVENTS: Array<[string, string]> = [
 
 const TIMEOUT_ACTIONS: Array<[string, string]> = [
   ['skip', '跳过'],
-  ['hint', '提示后再等一轮'],
+  ['hint', '提示后再等待一轮'],
   ['abort', '中止'],
 ]
 
@@ -124,13 +124,13 @@ export function createPanel(core: PanelCore): Panel {
 
   const meta = mk('div', 'tb-meta')
   const nameInput = mk('input', 'tb-input')
-  nameInput.placeholder = '引导名称'
+  nameInput.placeholder = '流程名称'
   nameInput.addEventListener('input', () => core.setMeta({ name: nameInput.value }))
   const keyInput = mk('input', 'tb-input')
   keyInput.placeholder = 'flow key'
   keyInput.addEventListener('input', () => core.setMeta({ key: keyInput.value }))
   const nextFlowInput = mk('input', 'tb-input')
-  nextFlowInput.placeholder = '下一页的 flow key'
+  nextFlowInput.placeholder = '下一页的流程 key'
   nextFlowInput.addEventListener('input', () => core.setMeta({ nextFlowKey: nextFlowInput.value }))
   const nextRouteInput = mk('input', 'tb-input')
   nextRouteInput.placeholder = '例如 /next/settings.html'
@@ -142,14 +142,14 @@ export function createPanel(core: PanelCore): Panel {
   const nextHead = mk('label', 'tb-check')
   nextHead.append(nextCarry, mk('span', undefined, '带上本页状态（carryState）'))
   nextBox.append(
-    mk('span', 'tb-next-title', '走完之后接着教下一页'),
-    fieldRow('下一页 flow key', nextFlowInput, '留空＝到此结束'),
-    fieldRow('下一页路径', nextRouteInput, '留空＝就在本页接着放'),
+    mk('span', 'tb-next-title', '流程结束后继续下一页'),
+    fieldRow('下一页流程 key', nextFlowInput, '留空表示到此结束'),
+    fieldRow('下一页路径', nextRouteInput, '留空表示在本页继续'),
     nextHead,
   )
   meta.append(
-    fieldRow('引导名称', nameInput),
-    fieldRow('flow key', keyInput, '同一页面有两条引导时用来区分'),
+    fieldRow('流程名称', nameInput),
+    fieldRow('flow key', keyInput, '同一页面存在多条流程时据此区分'),
     nextBox,
   )
 
@@ -161,12 +161,12 @@ export function createPanel(core: PanelCore): Panel {
     return btn
   }
   actions.append(
-    mkAction('拾取元素', 'pick', true),
-    mkAction('居中卡片', 'add-centered'),
+    mkAction('拾取锚点', 'pick', true),
+    mkAction('居中步骤', 'add-centered'),
     mkAction('预览', 'preview'),
     mkAction('停止', 'stop'),
     mkAction('清空', 'clear'),
-    mkAction('健康度', 'toggle-hits'),
+    mkAction('锚点健康度', 'toggle-hits'),
   )
 
   const notice = mk('p', 'tb-notice')
@@ -193,11 +193,11 @@ export function createPanel(core: PanelCore): Panel {
   const hitsHint = mk(
     'p',
     'tb-hits-hint',
-    '预览时每步都会记「第几顺位命中」。首选失效却靠兜底撑住的步骤会排在上面——页面看不出来，这份排行看得出来。',
+    '预览时记录每一步的命中顺位。首选候选未命中、改由后续候选命中的步骤排在前列。页面表现无差异，此处可见。',
   )
   const hitsBody = mk('div', 'tb-hits-body')
   const hitsActions = mk('div', 'tb-json-actions')
-  const clearHitsBtn = mk('button', 'tb-btn', '清掉排行')
+  const clearHitsBtn = mk('button', 'tb-btn', '清空统计')
   clearHitsBtn.type = 'button'
   clearHitsBtn.dataset.op = 'clear-hits'
   hitsActions.append(clearHitsBtn)
@@ -210,7 +210,7 @@ export function createPanel(core: PanelCore): Panel {
   const renderList = (): void => {
     list.textContent = ''
     if (core.draft.steps.length === 0) {
-      const empty = mk('li', 'tb-empty', '还没有步骤。点「拾取元素」从页面上选，或「居中卡片」加一个纯文字步骤。')
+      const empty = mk('li', 'tb-empty', '暂无步骤。使用「拾取锚点」从页面选取，或使用「居中步骤」添加纯文字步骤。')
       list.append(empty)
     }
     core.draft.steps.forEach((step, index) => {
@@ -244,8 +244,8 @@ export function createPanel(core: PanelCore): Panel {
 
     const link = core.draft.next
     if (link?.flowKey) {
-      const where = link.route ? `到 ${link.route}` : '在本页'
-      list.append(mk('li', 'tb-next-hint', `走完这几步 → ${where}接着放「${link.flowKey}」`))
+      const where = link.route ? `前往 ${link.route}` : '在本页'
+      list.append(mk('li', 'tb-next-hint', `结束后${where}继续「${link.flowKey}」`))
     }
   }
 
@@ -253,7 +253,7 @@ export function createPanel(core: PanelCore): Panel {
     form.textContent = ''
     const step = core.draft.steps[core.selected]
     if (!step) {
-      form.append(mk('div', 'tb-empty', '选中左侧一条步骤即可编辑文案与推进方式。'))
+      form.append(mk('div', 'tb-empty', '选中左侧步骤后可编辑文案与推进方式。'))
       formIndex = -1
       return
     }
@@ -262,7 +262,7 @@ export function createPanel(core: PanelCore): Panel {
 
     const titleInput = mk('input', 'tb-input')
     titleInput.value = step.content?.title ?? ''
-    titleInput.placeholder = '一句话说清这一步要做什么'
+    titleInput.placeholder = '用一句话说明该步骤的操作'
     titleInput.addEventListener('input', () => {
       core.update(index, { content: { title: titleInput.value } })
       touch()
@@ -271,7 +271,7 @@ export function createPanel(core: PanelCore): Panel {
     const bodyArea = mk('textarea', 'tb-input tb-textarea')
     bodyArea.rows = 3
     bodyArea.value = step.content?.body ?? ''
-    bodyArea.placeholder = '补充说明（可留空）'
+    bodyArea.placeholder = '补充说明，可留空'
     bodyArea.addEventListener('input', () => {
       core.update(index, { content: { body: bodyArea.value } })
       touch()
@@ -285,7 +285,7 @@ export function createPanel(core: PanelCore): Panel {
     const targetRow = mk('div', 'tb-target')
     targetRow.append(
       mk('span', 'tb-target-text', targetLabel(step)),
-      mk('span', 'tb-target-meta', step.target ? `候选 ${step.target.candidates.length} 条` : '无候选'),
+      mk('span', 'tb-target-meta', step.target ? `候选选择器 ${step.target.candidates.length} 条` : '无候选选择器'),
     )
     const repick = mk('button', 'tb-btn', '重新拾取')
     repick.type = 'button'
@@ -297,7 +297,7 @@ export function createPanel(core: PanelCore): Panel {
     actionCheck.type = 'checkbox'
     actionCheck.checked = step.advance?.mode === 'action'
     const actionHead = mk('label', 'tb-check')
-    actionHead.append(actionCheck, mk('span', undefined, '必须真操作后才进入下一步'))
+    actionHead.append(actionCheck, mk('span', undefined, '仅在用户操作后进入下一步'))
 
     const eventSelect = selectOf(
       ADVANCE_EVENTS,
@@ -366,7 +366,7 @@ export function createPanel(core: PanelCore): Panel {
 
     actionWrap.append(
       actionHead,
-      fieldRow('监听事件', eventSelect, '「路由跳转」适合点完会换页的按钮'),
+      fieldRow('监听事件', eventSelect, '「路由跳转」适用于点击后切换页面的按钮'),
       fieldRow('超时（毫秒）', timeoutInput),
       fieldRow('超时后', timeoutSelect),
     )
@@ -421,8 +421,8 @@ export function createPanel(core: PanelCore): Panel {
       actionWrap,
       mk('div', 'tb-form-title', '允许的操作'),
       allowBox,
-      fieldRow('点击其它区域', outside, '「拦下来」= 只能点高亮区域才能前进'),
-      fieldRow('目标找不到时', onMiss),
+      fieldRow('点击其它区域', outside, '「拦截」表示仅可点击高亮区域推进'),
+      fieldRow('锚点未命中时', onMiss),
     )
   }
 
@@ -444,8 +444,8 @@ export function createPanel(core: PanelCore): Panel {
     renderJson()
   }
 
-  // 命中上报里只有 stepId，得翻回草稿拿「作者看到的那个名字」；
-  // 没填标题的步骤用「第 N 步」兜底，作者在列表里看到的就是这个。
+  // 命中上报仅包含 stepId，需回到草稿中查找列表里的显示名称；
+  // 未填写标题的步骤显示为「第 N 步」，与列表一致。
   const stepTitleOf = (stepId: string): string => {
     const index = core.draft.steps.findIndex((step) => step.id === stepId)
     if (index < 0) return stepId
@@ -456,7 +456,7 @@ export function createPanel(core: PanelCore): Panel {
     hitsBody.textContent = ''
     const rows = core.hits()
     if (rows.length === 0) {
-      hitsBody.append(mk('p', 'tb-empty', '还没有采样。点「预览」走一遍，回来这里看哪几步正在靠兜底。'))
+      hitsBody.append(mk('p', 'tb-empty', '暂无采样数据，先执行一次预览。'))
       return
     }
     for (const row of rows) {
@@ -467,7 +467,7 @@ export function createPanel(core: PanelCore): Panel {
         mk('strong', undefined, stepTitleOf(row.stepId)),
         mk('span', 'tb-hit-level', hitLevelLabel(row.worstLevel)),
       )
-      const detail = `${row.samples} 次 · 首选 ${row.fresh} · 兜底 ${row.degraded} · 落空 ${row.missed}`
+      const detail = `${row.samples} 次 · 首选命中 ${row.fresh} · 降级 ${row.degraded} · 未命中 ${row.missed}`
       item.append(head, mk('span', 'tb-hit-detail', detail))
       hitsBody.append(item)
     }
@@ -544,7 +544,7 @@ export function createPanel(core: PanelCore): Panel {
         return
       }
       case 'import': {
-        const text = window.prompt('把导出的 JSON 粘进来（会覆盖当前草稿）')
+        const text = window.prompt('粘贴导出的 JSON（将覆盖当前草稿）')
         if (text === null) return
         const error = core.importJson(text)
         if (error) core.notify(error, 'error')

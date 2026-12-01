@@ -38,7 +38,7 @@
 
         <section class="card">
           <h2>上传名单</h2>
-          <p class="hint">第一行是表头；表头里的列名决定家长能看到什么、能查什么。</p>
+          <p class="hint">第一行是表头；表头中的列名决定家长端的可见字段与可查询字段。</p>
           <div class="drop" id="upload" data-guide="upload" role="button" tabindex="0">
             <img src="./assets/upload.svg" alt="" />
             <strong>点击选择文件，或把表格拖到这里</strong>
@@ -48,7 +48,7 @@
 
         <section class="card">
           <h2>读到的内容</h2>
-          <p class="hint">这类预览只显示前几行，用来确认表头有没有读错。</p>
+          <p class="hint">该预览仅显示前几行，用于确认表头解析是否正确。</p>
           <table class="roster">
             <thead>
               <tr>
@@ -99,7 +99,7 @@
     <script src="../../../packages/core/dist/taplu.iife.js"></script>
     <script src="./tour.js"></script>
     <script>
-      // 真点「下一步」才翻页：晚 180ms，让引导先把这一步记成走完
+      // 仅在真实点击「下一步」时翻页：延时 180ms，等待引导先把该步骤记录为完成
       document.getElementById('next').addEventListener('click', function () {
         window.setTimeout(function () {
           window.location.href = './settings.html'

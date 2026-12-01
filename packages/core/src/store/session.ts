@@ -3,8 +3,8 @@ import type { GuideFlow, GuideHitReport, GuideMissReport, GuideProgress } from '
 /**
  * 浏览器存储的最小接口。
  *
- * 不直接依赖 `Storage` 类型，是因为单元测试里塞一个 Map 就够了，
- * 而且 Safari 无痕模式下 `setItem` 会抛异常——把这件事收在一个地方处理。
+ * 不直接依赖 `Storage` 类型：单元测试使用 Map 实现即可，
+ * 且 Safari 无痕模式下 `setItem` 会抛出异常，统一在此处处理。
  */
 export interface StorageLike {
   getItem(key: string): string | null
@@ -17,7 +17,7 @@ export interface SessionStoreOptions {
   storage?: StorageLike
   /** 键名前缀，缺省 `taplu:` */
   keyPrefix?: string
-  /** 多久没动过就算过期，缺省 30 分钟 */
+  /** 无更新多久后视为过期，缺省 30 分钟 */
   ttlMs?: number
   /** 预置的引导清单（也支持后面 addFlow） */
   flows?: GuideFlow[]
@@ -67,16 +67,16 @@ function resolveStorage(explicit?: StorageLike): StorageLike {
       return window.sessionStorage
     }
   } catch {
-    // 无痕模式 / 被策略禁用：安静退回内存，别把宿主页面带崩
+    // 无痕模式或被策略禁用：退回内存存储，不影响宿主页面
   }
   return createMemoryStorage()
 }
 
 /**
- * 把进度存进 sessionStorage。
+ * 将进度写入 sessionStorage。
  *
- * 选 session 而不是 local，是因为「引导做到一半」这件事的寿命本来就只有一次会话：
- * 用户关掉标签页，下次进来重新教一遍反而更对。
+ * 选择 sessionStorage 而非 localStorage：未完成的进度仅在本次会话内有效，
+ * 用户关闭标签页后重新展示引导更符合预期。
  */
 export function createSessionStore(options: SessionStoreOptions = {}): SessionStore {
   const storage = resolveStorage(options.storage)
@@ -101,7 +101,7 @@ export function createSessionStore(options: SessionStoreOptions = {}): SessionSt
         hits: Array.isArray(parsed.hits) ? parsed.hits : [],
       }
     } catch {
-      // 数据被别的版本写坏 / JSON 截断：当作空进度，别白屏
+      // 数据被其他版本写坏或 JSON 截断：按空进度处理
       return { v: 1, progress: {}, misses: [], hits: [] }
     }
   }
@@ -110,7 +110,7 @@ export function createSessionStore(options: SessionStoreOptions = {}): SessionSt
     try {
       storage.setItem(dataKey, JSON.stringify(snapshot))
     } catch {
-      // 配额满或被禁用：进度丢了不影响引导本身
+      // 配额已满或被禁用：进度丢失不影响引导本身
     }
   }
 

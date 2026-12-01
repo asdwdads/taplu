@@ -2,13 +2,13 @@ import type { GuideFlow, GuideHitReport, GuideMissReport, GuideProgress } from '
 import type { StorageLike } from './session'
 
 /**
- * 进度存 localStorage —— 「这条引导我教过一次了，别再弹」。
+ * 将进度写入 localStorage：用于「该流程在本设备已展示过，不再重复展示」。
  *
  * 与 sessionStore 的分工：
- * - sessionStore 管「这一趟做到哪一步了」，关标签页就作废（跨页续播用它）。
- * - localStore   管「这个人以前看完过没有」，要跨会话、跨天保留。
+ * - sessionStore 保存本次会话内的步骤进度，关闭标签页即失效（跨页续播使用）。
+ * - localStore 保存该设备此前的完成情况，需要跨会话、跨天保留。
  *
- * 两个都不负责「他是谁」——那是 store-http 的活（服务端按用户记）。
+ * 两者都不记录用户身份，按用户记录由 httpStore（服务端）负责。
  */
 export interface LocalStoreOptions {
   /** 缺省用 localStorage；不可用时自动退回内存 */
@@ -20,8 +20,8 @@ export interface LocalStoreOptions {
   /** 预置的引导清单（也支持后面 addFlow） */
   flows?: GuideFlow[]
   /**
-   * flow.version 变了要不要把旧进度作废，缺省 true。
-   * 教程改了、步骤加了，用户应该被重新教一遍，而不是看到半截新流程。
+   * flow.version 变化时是否作废旧进度，缺省 true。
+   * 流程改动或步骤增加后，用户应重新接收引导，而不是看到与旧进度不匹配的新流程。
    */
   resetOnVersionChange?: boolean
   /** 最多保留多少条上报，缺省 200 */
@@ -37,7 +37,7 @@ export interface LocalStore {
   readonly misses: GuideMissReport[]
   readonly hits: GuideHitReport[]
   addFlow(flow: GuideFlow): void
-  /** 清掉某条引导的进度（缺省清全部）——「重看一遍」按钮用它 */
+  /** 清除某条引导流程的进度（缺省清除全部），供「重看一遍」按钮使用 */
   reset(key?: string): void
 }
 
@@ -73,7 +73,7 @@ function resolveStorage(explicit?: StorageLike): StorageLike {
       return window.localStorage
     }
   } catch {
-    // 无痕模式 / 被策略禁用（Safari 的 setItem 会抛）：安静退回内存
+    // 无痕模式或被策略禁用（Safari 的 setItem 会抛出异常）：退回内存存储
   }
   return createMemoryStorage()
 }
@@ -105,7 +105,7 @@ export function createLocalStore(options: LocalStoreOptions = {}): LocalStore {
         hits: Array.isArray(parsed.hits) ? parsed.hits : [],
       }
     } catch {
-      // 被别的版本写坏 / JSON 截断：当作空进度，别白屏
+      // 数据被其他版本写坏或 JSON 截断：按空进度处理
       return { ...EMPTY, progress: {}, misses: [], hits: [] }
     }
   }
@@ -114,7 +114,7 @@ export function createLocalStore(options: LocalStoreOptions = {}): LocalStore {
     try {
       storage.setItem(dataKey, JSON.stringify(snapshot))
     } catch {
-      // 配额满或被禁用：进度丢了不影响引导本身
+      // 配额已满或被禁用：进度丢失不影响引导本身
     }
   }
 

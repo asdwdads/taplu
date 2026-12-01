@@ -1,10 +1,10 @@
 /*
- * TapLu 主题变量与最小骨架。
+ * TapLu 主题变量与基础骨架。
  *
- * 这里**不放**遮罩、气泡、箭头这些真实控件的样式——那层由 renderer 负责
- * （第一版是 driver.js，带自己的 CSS）。这个文件只做两件事：
- *   1. 定义宿主可以覆盖的主题变量
- *   2. 让 `<link rel="stylesheet" href=".../taplu.css">` 这一步永远不是空操作
+ * 本文件不包含遮罩、气泡、箭头等控件样式，这些由 renderer 提供
+ * （当前实现为 driver.js，自带 CSS）。本文件只做两件事：
+ *   1. 定义宿主可覆盖的主题变量
+ *   2. 保证引入 `<link rel="stylesheet" href=".../taplu.css">` 后存在基础样式
  */
 
 :root {
@@ -24,13 +24,13 @@
   --taplu-z: 2147483000;
 }
 
-/* 宿主把 data-taplu-theme 挂到 <html> 或容器上时，主题从这一层继承 */
+/* 宿主将 data-taplu-theme 挂在 <html> 或容器上时，主题从该层继承 */
 [data-taplu-theme] {
   color: var(--taplu-text);
   font-family: var(--taplu-font);
 }
 
-/* 引导运行时的根节点：所有渲染内容都挂在它下面，卸载时整块移除 */
+/* 引导运行时的根节点：全部渲染内容挂载于此，卸载时整块移除 */
 .taplu-root {
   position: fixed;
   inset: 0;
@@ -42,7 +42,7 @@
   pointer-events: auto;
 }
 
-/* 无障碍：引导进行中给宿主一个可读的当前状态（视觉隐藏） */
+/* 无障碍：引导进行中向宿主提供可读的当前状态（视觉隐藏） */
 .taplu-live {
   position: absolute;
   width: 1px;

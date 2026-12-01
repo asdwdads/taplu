@@ -3,9 +3,9 @@ import { createMemoryStore, driverRenderer } from 'taplu'
 import { getGuide, useGuide } from '@taplu/vue'
 
 /**
- * 一条两页不变的引导：三个步骤都指向本页的元素。
- * 关键不在 flow 长什么样，而在下面面板这个组件随时可以被卸载——
- * 引导实例活在 hook 外面，卸载只摘监听。
+ * 一条在单页内完成的引导：三个步骤都指向本页元素。
+ * 重点不在于 flow 的结构，而在于下方控制面板随时可能被卸载：
+ * 引导实例保存在 hook 之外，卸载组件只会移除监听。
  */
 const flow = {
   schemaVersion: 1,
@@ -21,7 +21,7 @@ const flow = {
           { kind: 'id', expr: 'upload', weight: 80 },
         ],
       },
-      content: { title: '第一步：把名单传上来', body: '支持 xls / xlsx / csv，第一行当表头。' },
+      content: { title: '第一步：上传名单', body: '支持 xls / xlsx / csv，第一行作为表头。' },
       placement: 'bottom',
     },
     {
@@ -32,7 +32,7 @@ const flow = {
           { kind: 'text', expr: '下一步：设置查询', weight: 60 },
         ],
       },
-      content: { title: '第二步：去设置查询条件', body: '这一步必须你自己点，引导才会往下走。' },
+      content: { title: '第二步：设置查询条件', body: '需点击该按钮后，引导才会进入下一步。' },
       placement: 'top',
       advance: { mode: 'action', action: { event: 'click', timeoutMs: 12000, onTimeout: 'hint' } },
     },
@@ -44,7 +44,7 @@ const flow = {
           { kind: 'css', expr: '.demand .primary', weight: 20 },
         ],
       },
-      content: { title: '第三步：发布', body: '发布之后家长扫码就能查。' },
+      content: { title: '第三步：发布', body: '发布后家长扫码即可查询成绩。' },
       placement: 'top',
     },
   ],
@@ -88,14 +88,14 @@ const Panel = defineComponent({
               onClick: () => {
                 const instance = getGuide({ id: 'vue-demo' })
                 instance?.next()
-                notice.value = '这次是从 hook 外面推进的'
+                notice.value = '本次从 hook 外部推进'
               },
             },
             '从组件外推进',
           ),
         ]),
         h('p', { class: 'notice', 'data-k': 'notice' }, notice.value),
-        h('p', { class: 'hint' }, '把这块面板卸掉，引导不会停——实例在 registry 里，不在组件里。'),
+        h('p', { class: 'hint' }, '卸载该面板后引导不会中止：实例保存在 registry 中，不在组件内。'),
       ])
   },
 })
@@ -110,7 +110,7 @@ const App = defineComponent({
         h('header', { class: 'head' }, [
           h('div', [
             h('h1', 'TapLu × Vue 3'),
-            h('p', { class: 'sub' }, '同一个实例：组件可以卸载，引导继续；换路由也不会断。'),
+            h('p', { class: 'sub' }, '共用一个实例：组件卸载后引导继续运行，切换路由也不会中断。'),
           ]),
           h(
             'button',

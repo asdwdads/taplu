@@ -13,7 +13,7 @@
   body {
     margin: 0;
     padding: 32px 24px 120px;
-    padding-right: 432px; /* 给右侧配置台留出位置，方便点击被引导的元素 */
+    padding-right: 432px; /* 右侧为配置台预留位置，便于点击被引导的元素 */
     font: 14px/1.65 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
     color: var(--ink);
     background: #fbfcfe;
@@ -49,8 +49,8 @@
 </head>
 <body>
   <h1>新建查分活动</h1>
-  <p class="sub">这是一个被引导的页面，同时挂着 TapLu 配置台。右侧面板里点「拾取元素」，然后点页面上任意位置即可生成一步。</p>
-  <span class="hint">验收要点：拾取 → 填文案 → 预览 → 导出 JSON → 刷新页面草稿还在</span>
+  <p class="sub">本页为被引导的页面，同时挂载 TapLu 配置台。在右侧面板点击「拾取元素」，再点击页面上的目标位置，即可生成一个步骤。</p>
+  <span class="hint">验收要点：拾取 → 填写文案 → 预览 → 导出 JSON → 刷新页面后草稿仍然保留</span>
 
   <div class="steps"><span class="on">1 上传表格</span><span>2 设置查询</span><span>3 发布</span></div>
 
@@ -70,7 +70,7 @@
     <p class="sub" style="margin:6px 0 0">姓名 / 班级 / 总分（示例数据）</p>
   </div>
 
-  <pre id="log">配置台事件会打印在这里</pre>
+  <pre id="log">配置台事件将输出到此处</pre>
 
   <script src="../../packages/core/dist/taplu.iife.js"></script>
   <script src="../../packages/builder/dist/builder.iife.js"></script>

@@ -39,26 +39,26 @@
         <div class="settings-grid">
           <section class="card" data-guide="rail">
             <h2>查询与安全</h2>
-            <p class="hint">这些开关决定家长能查到什么、查完之后留下什么。</p>
+            <p class="hint">以下开关决定家长端的可查询内容，以及查询后生成的记录。</p>
 
             <div class="rail-row">
               <div>
                 <strong>查一次就锁定</strong>
-                <span>同一条记录被查过一次后，不再允许重复查询</span>
+                <span>同一条记录查询一次后不再允许重复查询</span>
               </div>
               <span class="switch on" role="switch" aria-checked="true"></span>
             </div>
             <div class="rail-row">
               <div>
                 <strong>查询后要签收</strong>
-                <span>家长确认收到成绩，系统留一条签收记录</span>
+                <span>家长确认收到成绩后，系统生成一条签收记录</span>
               </div>
               <span class="switch on" role="switch" aria-checked="true"></span>
             </div>
             <div class="rail-row">
               <div>
                 <strong>结果加防伪水印</strong>
-                <span>截图转发时带上活动名与时间</span>
+                <span>截图转发时附带活动名称与时间</span>
               </div>
               <span class="switch" role="switch" aria-checked="false"></span>
             </div>
@@ -76,12 +76,12 @@
         </div>
 
         <div class="notice" id="tip">
-          引导没自动接上？<a href="./create.html">回到上一页走一遍</a>，跨页那一段会自己续上。
+          引导未自动接续？<a href="./create.html">返回上一页重新操作</a>，跨页部分会自动续播。
         </div>
 
         <section class="card">
           <h2>发布</h2>
-          <p class="hint">发布之后才有查询链接与二维码；之后改设置只写草稿，家长端不受影响。</p>
+          <p class="hint">发布后才会生成查询链接与二维码；此后修改设置仅写入草稿，不影响家长端。</p>
           <div class="foot-actions">
             <button class="btn" type="button">保存设置</button>
             <button class="btn primary" type="button" id="publish" data-guide="publish">发布</button>
@@ -102,7 +102,7 @@
         var btn = this
         btn.textContent = '已发布'
         btn.disabled = true
-        document.getElementById('tip').textContent = '已发布：这会儿家长拿到的就是当前这一版设置。'
+        document.getElementById('tip').textContent = '已发布：家长端当前显示的是本次发布的设置版本。'
       })
     </script>
   </body>

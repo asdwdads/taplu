@@ -1,4 +1,4 @@
-/* 第 2 页的验收脚本：上来先看有没有便签，有就接着上一页继续。 */
+/* 第 2 页的验收脚本：进入页面先读取续播记录，存在则继续上一页的流程。 */
 ;(function () {
   'use strict'
 
@@ -25,14 +25,14 @@
     schemaVersion: 1,
     key: 'demo-publish-b',
     version: 1,
-    name: '发布一条查分查询（第 2 页：设置与发布）',
+    name: '发布查分查询（第 2 页：设置与发布）',
     steps: [
       {
         id: 'draft',
         target: {
           candidates: [
-            /* 这一条是故意的：页面里没有 data-guide="save-draft"，
-               所以它会从第 2 顺位 id 命中，顺带再演示一次「靠兜底」 */
+            /* 此处为有意设计：页面中不存在 data-guide="save-draft"，
+               因此会命中第 2 顺位 id，同时演示后备候选的降级效果 */
             { kind: 'attr', expr: 'data-guide="save-draft"', weight: 100 },
             { kind: 'id', expr: 'wz-save', weight: 80 },
             { kind: 'text', expr: '保存为草稿', weight: 60 },
@@ -40,9 +40,9 @@
         },
         placement: 'top',
         content: {
-          title: '改到一半可以先存着',
-          body: '草稿不对外，家长看不到。等设置齐了再发布，线上那份不会因为你的编辑而变。',
-          blocks: [{ type: 'text', text: '这条引导来自上一页——页面换了，话没断。' }],
+          title: '可随时保存草稿',
+          body: '草稿不对外公开，家长端不可见。设置完成后再次发布，已上线版本不会因当前编辑而改变。',
+          blocks: [{ type: 'text', text: '本引导承接上一页：页面已切换，讲解保持连续。' }],
         },
         advance: { mode: 'click' },
         allow: { previous: false, close: true, clickOutside: 'skip' },
@@ -58,8 +58,8 @@
         },
         placement: 'top',
         content: {
-          title: '都齐了就发布',
-          body: '发布之后家长才能用链接查。改过的内容会先存成草稿，点「发布修改」才对外生效。',
+          title: '确认无误后发布',
+          body: '发布后家长才能通过链接查询。修改内容先保存为草稿，再次发布后才对外生效。',
         },
         advance: { mode: 'click' },
         allow: { previous: true, close: true, clickOutside: 'skip' },
@@ -74,7 +74,7 @@
     renderer: TapLu.driverRenderer({ allowHtml: true }),
     debug: true,
     onMiss: function (report) {
-      log('miss', '第 ' + report.stepId + ' 步全部候选落空：' + report.triedSelectors.join(' / '))
+      log('miss', '第 ' + report.stepId + ' 步候选全部未命中（断链）：' + report.triedSelectors.join(' / '))
     },
     onError: function (error) {
       log('error', error.message)
@@ -84,8 +84,8 @@
   function paintPending() {
     var pending = guide.pending()
     metaPending.textContent = pending
-      ? pending.flowKey + '（等 ' + pending.route + '）'
-      : '没有'
+      ? pending.flowKey + '（等待 ' + pending.route + '）'
+      : '无'
   }
 
   guide.on(function (event) {
@@ -94,11 +94,11 @@
       tagState.textContent = '第 ' + (event.state.stepIndex + 1) + ' / ' + event.state.total + ' 步'
       metaTarget.textContent = resolved.element
         ? resolved.element.tagName.toLowerCase() + (resolved.element.id ? '#' + resolved.element.id : '')
-        : '（无目标 / 居中卡片）'
+        : '（无锚点 / 居中显示）'
       metaHit.textContent =
         resolved.hitLevel < 0
-          ? '全部落空'
-          : '第 ' + (resolved.hitLevel + 1) + ' 顺位命中' + (resolved.hitLevel === 0 ? '（页面健康）' : '（在靠兜底）')
+          ? '断链（全部未命中）'
+          : '第 ' + (resolved.hitLevel + 1) + ' 顺位命中' + (resolved.hitLevel === 0 ? '（首选命中）' : '（依靠后备候选）')
       metaTried.textContent = resolved.triedSelectors.length ? resolved.triedSelectors.join(' → ') : '—'
       log('step', '第 ' + (event.state.stepIndex + 1) + ' 步：' + resolved.step.id + '，命中顺位 ' + (resolved.hitLevel + 1))
       return
@@ -119,10 +119,10 @@
   document.getElementById('btn-resume').addEventListener('click', function () {
     logEl.innerHTML = ''
     paintPending()
-    log('start', '手动续播：有便签就接着放，没有就从头放 demo-publish-b')
+    log('start', '手动续播：存在续播记录时继续播放，否则从头部开始播放 demo-publish-b')
     guide.resume().then(function (ok) {
       if (!ok) {
-        log('info', '没有可用的便签（可能过期或还没做完第 1 页），直接从头放这一页的引导')
+        log('info', '无可用续播记录（可能已过期，或第 1 页流程尚未完成），改为从头播放本页引导')
         return guide.start('demo-publish-b').then(function (started) {
           paintPending()
           return started
@@ -136,18 +136,18 @@
   document.getElementById('btn-clear').addEventListener('click', function () {
     TapLu.createContinuationStore().clear()
     paintPending()
-    log('info', '便签已清掉：下次进这一页不会再自动接上')
+    log('info', '续播记录已清空：下次进入本页不会再自动接续')
   })
 
-  /* 一进页面就试一次：这就是宿主该写的全部代码——一句 resume() */
+  /* 进入页面时执行一次：宿主侧只需这一句 resume() */
   log('info', '页面加载完成，路由 = ' + window.location.pathname)
   paintPending()
   guide.resume().then(function (ok) {
     paintPending()
     if (!ok) {
-      log('info', '这次没有便签（比如你直接打开了这一页），点「手动继续」看这一页自己的引导')
+      log('info', '本次没有续播记录（例如直接打开本页），可点击「手动继续」查看本页自身的引导')
     } else {
-      log('info', '便签命中，接着上一页继续')
+      log('info', '续播记录命中，继续上一页的流程')
     }
   })
 

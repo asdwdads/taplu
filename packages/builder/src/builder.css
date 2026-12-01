@@ -1,4 +1,4 @@
-/* 配置台面板：固定右侧抽屉，不参与宿主的布局（不挤页面、不触发重排） */
+/* 配置台面板：固定右侧抽屉，不参与宿主布局，不引起重排 */
 .taplu-builder {
   position: fixed;
   top: 0;
@@ -33,7 +33,7 @@
   box-sizing: border-box;
 }
 
-/* 收起后露出的小把手 */
+/* 收起后显示的入口把手 */
 .tb-reopen {
   display: none;
   position: fixed;
@@ -352,7 +352,7 @@
   gap: 8px;
 }
 
-/* 锚点健康度：只给「正在靠兜底」的步骤上色，健康的保持灰 */
+/* 锚点健康度：仅为命中顺位下降的步骤着色，其余保持中性色 */
 .tb-hits {
   border-top: 1px solid #e5e8ef;
   padding-top: 8px;
@@ -425,7 +425,7 @@
   }
 }
 
-/* 跨页：一小组输入 + 列表末尾的去向提示 */
+/* 跨页：设置输入与列表末尾的去向提示 */
 .tb-next {
   margin-top: 10px;
   padding-top: 10px;

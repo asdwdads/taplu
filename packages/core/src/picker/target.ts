@@ -2,13 +2,13 @@ import { queryAllBySelector } from '../resolver'
 import type { GuideSelector, GuideStep, GuideTarget, SelectorKind } from '../types'
 
 /**
- * 从页面元素反向生成候选链 —— 拾取器的「采集」半边。
+ * 由页面元素反向生成候选选择器：拾取器的采集部分。
  *
- * 和 resolver 是同一套数据的两个方向：
- *   resolver:  GuideTarget → Element（宿主运行引导时每次都要做的事）
- *   collect:   Element → GuideTarget（作者在页面上点一次，只做一次）
- * 两边必须能来回对得上，所以这里采集完立刻用 resolver 的同一套查询函数回验一遍，
- * 对不上的候选直接丢掉 —— 宁可少给一条兜底，也不给一条永远命不中的。
+ * 本模块与 resolver 处理同一份数据的两个方向：
+ *   resolver:  GuideTarget → Element（运行引导时每次执行）
+ *   collect:   Element → GuideTarget（作者在页面上选取一次）
+ * 两者必须能够互相还原，因此采集完成后立即使用 resolver 的查询函数回验，
+ * 无法命中的候选选择器直接丢弃：宁可少一条候选，也不保留无法命中的候选。
  */
 
 /** 采集时的默认权重：语义属性 > id > name > 文案 > 结构路径。 */
@@ -21,17 +21,17 @@ const DEFAULT_WEIGHTS: Record<SelectorKind, number> = {
   css: 25,
 }
 
-/** 文案候选的最大长度：太长会命中一片容器，太短容易撞车。 */
+/** 文案候选的最大长度：过长会命中多个容器，过短容易重复。 */
 const DEFAULT_MAX_TEXT = 40
-/** 快照只留这么多字符，够人认出是哪个元素即可。 */
+/** 快照保留的字符数，足以识别元素即可。 */
 const SNAPSHOT_LIMIT = 160
 
 export interface PickOptions {
-  /** 从哪个节点上找（一般就是 document），会用来判断候选是否唯一 */
+  /** 采集范围（一般为 document），用于判断候选是否唯一 */
   root?: ParentNode
   /** 文案候选允许的最大字符数，缺省 40 */
   maxTextLength?: number
-  /** 是否附带结构路径兜底（`tag:nth-of-type(n)` 链），缺省 true */
+  /** 是否附带结构路径候选（`tag:nth-of-type(n)` 链），缺省 true */
   includePath?: boolean
   /** 覆盖某类候选的权重 */
   weights?: Partial<Record<SelectorKind, number>>
@@ -55,9 +55,9 @@ function ownText(element: Element): string {
 }
 
 /**
- * 判断 id 是不是框架自动生成的。
- * React 的 `:r1:`、Vue 的 `el-id-1234-1`、以及一长串数字的 id 明天就会变，
- * 写进候选链等于埋一颗定时炸弹。
+ * 判断 id 是否为框架自动生成。
+ * React 的 `:r1:`、Vue 的 `el-id-1234-1` 以及纯数字 id 会随渲染变化，
+ * 写入候选选择器后无法长期命中。
  */
 export function looksGeneratedId(id: string): boolean {
   if (!id) return true
@@ -68,7 +68,7 @@ export function looksGeneratedId(id: string): boolean {
   return false
 }
 
-/** `div > div > button` 这种绝对路径：不信 class，只信层级与标签。 */
+/** `div > div > button` 绝对路径：不依赖 class，仅依赖层级与标签。 */
 function structurePath(element: Element, root: ParentNode): string | null {
   const segments: string[] = []
   let current: Element | null = element
@@ -84,7 +84,7 @@ function structurePath(element: Element, root: ParentNode): string | null {
     const index = siblings.indexOf(current) + 1
     segments.unshift(`${tag}:nth-of-type(${index})`)
 
-    // 遇见稳定 id 就收住：`#drop > button:nth-of-type(1)` 比一路 `div:nth-of-type(3)` 结实得多
+    // 遇到稳定 id 即停止向上：`#drop > button:nth-of-type(1)` 比连续的 `div:nth-of-type(3)` 更稳定
     const parentId = parent?.getAttribute('id')
     if (parentId && !looksGeneratedId(parentId)) {
       segments.unshift(`#${parentId}`)
@@ -96,7 +96,7 @@ function structurePath(element: Element, root: ParentNode): string | null {
   return segments.length > 0 ? segments.join(' > ') : null
 }
 
-/** 回验：这条候选现在能不能命中「就是它」，以及唯一不唯一。 */
+/** 回验：该候选当前能否命中同一元素，以及匹配是否唯一。 */
 function verify(
   selector: GuideSelector,
   element: Element,
@@ -113,10 +113,10 @@ function verify(
 }
 
 /**
- * 采集一个元素的候选链。
+ * 采集一个元素的候选选择器。
  *
- * 产出的顺序不代表优先级（真正决定顺序的是 `weight`），但按「稳 → 脆」书写，
- * 便于人读 JSON 时判断这条引导抗不抗改版。
+ * 返回顺序不代表优先级（顺序由 `weight` 决定），但按稳定性从高到低排列，
+ * 便于阅读 JSON 时判断该引导对页面改版的耐受程度。
  */
 export function describeTarget(element: Element, options: PickOptions = {}): GuideTarget {
   const root = options.root ?? element.ownerDocument
@@ -152,8 +152,8 @@ export function describeTarget(element: Element, options: PickOptions = {}): Gui
     if (path) push('path', path)
   }
 
-  // 一条候选都留不下（元素被 display:none 遮住、或在 shadow root 里）时，
-  // 至少给宿主播一个「点到了什么」的线索，别返回一个空对象让人猜。
+  // 无任何候选可用时（元素为 display:none，或位于 shadow root 内），
+  // 仍返回一条结构路径，供宿主判断采集结果，避免返回空对象。
   if (candidates.length === 0) {
     const path = structurePath(element, root)
     if (path) candidates.push({ kind: 'path', expr: path, weight: weights.path })
@@ -175,7 +175,7 @@ export function describeTarget(element: Element, options: PickOptions = {}): Gui
   return target
 }
 
-/** 用元素生成一个步骤骨架：target 采集好，文案留空给作者填。 */
+/** 由元素生成步骤骨架：锚点已采集，文案留空由作者填写。 */
 export function toStep(
   element: Element,
   patch: Partial<GuideStep> = {},

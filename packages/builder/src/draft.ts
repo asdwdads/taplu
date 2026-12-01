@@ -1,10 +1,10 @@
 import type { GuideFlow, GuideLink, GuideStep } from 'taplu'
 
 /**
- * 配置台的「草稿」——只做纯数据变换，不碰 DOM。
+ * 配置台草稿：仅执行纯数据变换，不操作 DOM。
  *
- * 单独拆出来是为了可测：面板怎么画是易变的，草稿能不能正确编排出
- * 一份能跑的 GuideFlow 是稳定的契约，先把它锁死。
+ * 独立拆分便于测试：面板的渲染方式可能变化，而草稿能否生成可运行的
+ * GuideFlow 属于稳定契约，因此单独覆盖。
  */
 export interface BuilderDraft {
   key: string
@@ -12,8 +12,8 @@ export interface BuilderDraft {
   version: number
   steps: GuideStep[]
   /**
-   * 下一页：走完这份 flow 之后要不要把用户接着带到另一页继续教。
-   * 只放一条链路 —— 多分支需要条件表达式，等真有需求再扩，先别把面板做成编程界面。
+   * 下一页：本流程结束后是否将用户带到另一页面继续引导。
+   * 仅支持一条链路；多分支需要条件表达式，暂不实现。
    */
   next?: GuideLink
 }
@@ -32,7 +32,7 @@ export interface NextPatch {
 }
 
 const DEFAULT_KEY = 'draft-flow'
-const DEFAULT_NAME = '未命名引导'
+const DEFAULT_NAME = '未命名流程'
 /** 与契约中的 schemaVersion 对齐：只加字段，不改语义。 */
 const FLOW_SCHEMA_VERSION = 1 as const
 
@@ -47,10 +47,10 @@ export function createDraft(init: DraftInit = {}): BuilderDraft {
 }
 
 /**
- * 改「下一页」的设置。
+ * 修改「下一页」设置。
  *
- * `flowKey` 留空 = 到此结束（导出时整条 `next` 不写）；`route` 留空 = 就在本页接着放，
- * 这也是内核支持的写法，别让用户为此编一个假路由。
+ * `flowKey` 留空表示到此结束（导出时不写入 `next`）；`route` 留空表示在本页继续，
+ * 该写法由内核支持，无需为此填写占位路径。
  */
 export function setNext(draft: BuilderDraft, patch: NextPatch): void {
   const current = draft.next
@@ -67,18 +67,18 @@ export function setNext(draft: BuilderDraft, patch: NextPatch): void {
   draft.next = link
 }
 
-/** 用户可能连路径都手滑：只收拾掉多余空白，不去猜他想指哪一页。 */
+/** 仅去除路径首尾空白，不推断用户意图。 */
 function normalizeRoute(route: string): string | undefined {
   const trimmed = route.trim()
   return trimmed || undefined
 }
 
-/** 深拷贝一条步骤：面板与预览共用同一份数据时，任何一侧都不该改到另一侧。 */
+/** 深拷贝一个步骤：面板与预览共用数据时，任一侧的修改都不应影响另一侧。 */
 export function cloneStep(step: GuideStep): GuideStep {
   return JSON.parse(JSON.stringify(step)) as GuideStep
 }
 
-/** 补全缺省值，保证导出的 JSON 至少能被内核直接跑起来。 */
+/** 补全缺省值，保证导出的 JSON 可被内核直接运行。 */
 export function normalizeStep(step: GuideStep, index: number): GuideStep {
   const next = cloneStep(step)
   next.id = next.id || `step-${index + 1}`
@@ -90,7 +90,7 @@ export function normalizeStep(step: GuideStep, index: number): GuideStep {
   return next
 }
 
-/** 同一份草稿里 id 必须唯一，否则预览时 progress / 断链上报会认错步骤。 */
+/** 同一份草稿中的 id 必须唯一，否则预览时进度与断链上报会对应到错误的步骤。 */
 export function ensureUniqueId(draft: BuilderDraft, id: string): string {
   const used = new Set(draft.steps.map((step) => step.id))
   if (!used.has(id)) return id
@@ -99,7 +99,7 @@ export function ensureUniqueId(draft: BuilderDraft, id: string): string {
   return `${id}-${n}`
 }
 
-/** 追加（或插入）一条步骤，返回它最终落在的下标。 */
+/** 追加或插入一个步骤，返回其最终下标。 */
 export function addStep(draft: BuilderDraft, step: GuideStep, at?: number): number {
   const id = ensureUniqueId(draft, step.id || `step-${draft.steps.length + 1}`)
   const next: GuideStep = { ...cloneStep(step), id }
@@ -109,8 +109,8 @@ export function addStep(draft: BuilderDraft, step: GuideStep, at?: number): numb
 }
 
 /**
- * 改一步。`content` / `highlight` / `allow` / `advance` 这四个对象字段做一层合并——
- * 面板每次只提交自己改的那个键，若整块替换，先填标题再填正文就会把标题冲掉。
+ * 修改一个步骤。`content` / `highlight` / `allow` / `advance` 四个对象字段执行一层合并：
+ * 面板每次只提交被修改的键，若整块替换，先填写标题再填写正文会覆盖标题。
  */
 export function updateStep(draft: BuilderDraft, index: number, patch: Partial<GuideStep>): void {
   const current = draft.steps[index]
@@ -144,7 +144,7 @@ function safeKey(key: string): string {
   return trimmed || DEFAULT_KEY
 }
 
-/** 导出成内核可直接 `startFlow()` 的一份 flow。 */
+/** 导出为内核可直接 `startFlow()` 的流程对象。 */
 export function toFlow(draft: BuilderDraft): GuideFlow {
   const flow: GuideFlow = {
     schemaVersion: FLOW_SCHEMA_VERSION,
@@ -164,7 +164,7 @@ export function toFlow(draft: BuilderDraft): GuideFlow {
   return flow
 }
 
-/** 把一份已有 flow 读回草稿（导入、二次编辑用）。 */
+/** 将已有流程读回草稿，用于导入与二次编辑。 */
 export function fromFlow(flow: GuideFlow): BuilderDraft {
   return {
     key: flow.key,
@@ -175,15 +175,15 @@ export function fromFlow(flow: GuideFlow): BuilderDraft {
   }
 }
 
-/** 列表里显示的标题：文案没填时退化成「第 N 步」。 */
+/** 列表显示的标题：文案未填写时显示为「第 N 步」。 */
 export function stepLabel(step: GuideStep, index: number): string {
   return step.content?.title?.trim() || `第 ${index + 1} 步`
 }
 
-/** 列表里显示的目标摘要：没有目标就是居中卡片。 */
+/** 列表显示的锚点摘要：无锚点时该步骤居中显示。 */
 export function targetLabel(step: GuideStep): string {
   const first = step.target?.candidates?.[0]
-  if (!first) return '无目标（居中卡片）'
+  if (!first) return '无锚点（居中步骤）'
   const expr = first.expr.length > 34 ? `${first.expr.slice(0, 34)}…` : first.expr
   return `${first.kind}:${expr}`
 }

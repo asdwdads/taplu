@@ -14,17 +14,16 @@ import type {
 } from '../types'
 
 /**
- * driver.js 渲染层 —— TapLu 唯一的外部依赖（MIT，被打进产物）。
+ * driver.js 渲染层：TapLu 唯一的外部依赖（MIT 许可，已打包进产物）。
  *
- * 分工：driver.js 负责「把东西画出来」（遮罩挖洞、气泡定位、自动滚动、箭头），
- * 我们不负责的那部分——走哪一步、什么时候允许下一步、跨页、进度——
- * 一个字都不交给它。它只是 renderer 接口的一个实现，将来换成自绘或别的库，
- * controller 一行都不用改。
+ * 职责划分：driver.js 负责遮罩镂空、气泡定位、自动滚动与箭头绘制；
+ * 步骤推进、下一步的允许条件、跨页续播与进度均不交给它。
+ * 它只是 renderer 接口的一个实现，替换为自绘渲染或其他库时，controller 无需改动。
  */
 
 export interface DriverRendererOptions {
   theme?: GuideTheme
-  /** 允许 content.blocks 里的 html 块，缺省 false（默认只放文本/图片/视频） */
+  /** 是否允许 content.blocks 中的 html 块，缺省 false（仅渲染文本、图片与视频） */
   allowHtml?: boolean
 }
 
@@ -71,7 +70,7 @@ function renderBlock(block: ContentBlock, allowHtml: boolean): HTMLElement | nul
   }
 }
 
-/** 把 blocks 插到气泡正文之后、按钮之前 */
+/** 将 blocks 插入气泡正文之后、按钮之前 */
 function injectBlocks(popover: PopoverDOM, blocks: ContentBlock[] | undefined, allowHtml: boolean): void {
   const existing = popover.wrapper.querySelector('.taplu-blocks')
   existing?.remove()
@@ -113,7 +112,7 @@ export function driverRenderer(options: DriverRendererOptions = {}): GuideRender
     return instance
   }
 
-  /** 点遮罩/页面其它地方时的行为，直接对应契约里的 allow.clickOutside */
+  /** 点击遮罩或页面其他区域时的行为，对应契约中的 allow.clickOutside */
   function handleInteraction(region: string): false | void {
     if (!context) return undefined
     if (region !== 'outside') return undefined
@@ -136,7 +135,7 @@ export function driverRenderer(options: DriverRendererOptions = {}): GuideRender
     const permissions = step.allow ?? {}
     const advance = step.advance ?? { mode: 'click' }
 
-    // 需要用户真操作才放行的步骤：不给他「下一步」按，逼他动手
+    // 需要用户实际操作的步骤：不提供「下一步」按钮
     const buttons: NonNullable<Popover['showButtons']> = []
     if (permissions.previous !== false && index > 0) buttons.push('previous')
     if (advance.mode !== 'action') buttons.push('next')
@@ -190,7 +189,7 @@ export function driverRenderer(options: DriverRendererOptions = {}): GuideRender
         allowScroll: false,
         allowKeyboardControl: permissions.keyboard !== false,
         overlayColor: highlight.maskColor ?? merged.overlayColor ?? 'rgb(9, 16, 29)',
-        // driver.js 只有「遮罩整体透明度」，mask:false 用 0 让它看不见
+        // driver.js 仅支持遮罩整体透明度，mask:false 时置为 0
         overlayOpacity: highlight.mask === false ? 0 : (merged.overlayOpacity ?? 0.6),
         stagePadding: highlight.padding ?? merged.stagePadding ?? 8,
         stageRadius: highlight.radius ?? merged.stageRadius ?? 12,

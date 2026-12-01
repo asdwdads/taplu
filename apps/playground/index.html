@@ -14,7 +14,7 @@
         <span class="pg-logo">踏</span>
         <div>
           <h1>TapLu 验收台</h1>
-          <p>这个页面没有构建、没有框架、没有 import——两个标签页引入 dist，然后跑一条真引导。</p>
+          <p>本页面不使用构建工具、框架或模块导入：通过两个标签引入 dist 产物，运行一条完整引导。</p>
         </div>
       </div>
       <div class="pg-head-actions">
@@ -31,7 +31,7 @@
           <h2>被引导的页面（模拟「新建查分」）</h2>
           <label class="pg-switch">
             <input type="checkbox" id="chk-break" />
-            <span>模拟一次页面改版：删掉 data-guide</span>
+            <span>模拟页面改版：移除 data-guide</span>
           </label>
         </div>
 
@@ -69,7 +69,7 @@
       <!-- 右：引导自身的观测量 -->
       <section class="pg-panel">
         <div class="pg-panel-head">
-          <h2>引导在做什么</h2>
+          <h2>引导运行状态</h2>
           <span class="pg-tag" id="tag-state">未开始</span>
         </div>
 
@@ -82,8 +82,8 @@
         </div>
 
         <div class="pg-hint">
-          <p><b>这是两页的引导：</b>第 1 页教你上传名单，走到「下一步：设置查询」时这条 flow 结束，TapLu 在 <code>sessionStorage</code> 里留一张便签；真的跳到第 2 页后，那边一句 <code>resume()</code> 就接着讲「草稿机制」和「发布」。</p>
-          <p><b>怎么看出自愈在工作：</b>勾上左上角的「模拟一次页面改版」再点开始，第 2 步会从第 1 顺位（<code>data-guide</code>）掉到第 2 顺位（<code>id</code>）——右侧「命中顺位」会如实变。</p>
+          <p><b>本示例为跨两页的引导：</b>第 1 页讲解上传名单，走到「下一步：设置查询」时该 flow 结束，TapLu 在 <code>sessionStorage</code> 中保存一条续播记录；跳转到第 2 页后，调用一次 <code>resume()</code> 即可继续讲解「草稿机制」与「发布」。</p>
+          <p><b>如何观察降级效果：</b>勾选左上角的「模拟页面改版」后开始引导，第 2 步的命中顺位会从第 1 顺位（<code>data-guide</code>）降至第 2 顺位（<code>id</code>），右侧「命中顺位」同步更新。</p>
         </div>
       </section>
     </main>
@@ -91,21 +91,21 @@
     <!-- 下：拾取器（M3） -->
     <section class="pg-pick" id="picker-panel">
       <div class="pg-panel-head">
-        <h2>拾取器：点元素就是写教程</h2>
+        <h2>拾取器：通过点击元素生成流程</h2>
         <span class="pg-tag" id="pick-state">未开始</span>
       </div>
       <p class="pg-pick-lead">
-        点「开始拾取」，然后在上面那块「新建查分」页面上依次点 3 个元素（中途按 Esc 可提前结束）。
-        每点一次，TapLu 会把那个元素采成一条候选链，最后拼成一份能直接运行的 flow——
-        这段 JSON 就是你要交给 <code>createGuide()</code> 的东西，没有坐标、没有手写选择器。
+        点击「开始拾取」，再到上方「新建查分」页面中依次点击 3 个元素（中途按 Esc 可提前结束）。
+        每次点击，TapLu 会把该元素解析为一组候选选择器，最终生成一份可直接运行的 flow。
+        这段 JSON 即 <code>createGuide()</code> 的输入，不包含坐标，也无需手写选择器。
       </p>
       <div class="pg-pick-actions">
         <button id="btn-pick" class="pg-btn primary">开始拾取（3 个元素）</button>
-        <button id="btn-pick-run" class="pg-btn" disabled>用这份 JSON 跑一遍</button>
+        <button id="btn-pick-run" class="pg-btn" disabled>运行这份 JSON</button>
         <button id="btn-pick-clear" class="pg-btn">清空</button>
       </div>
       <ol class="pg-pick-list" id="pick-list"></ol>
-      <pre class="pg-pick-json" id="pick-json">（还没有拾取结果）</pre>
+      <pre class="pg-pick-json" id="pick-json">（暂无拾取结果）</pre>
     </section>
 
     <footer class="pg-foot">

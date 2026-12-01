@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "key": "server-publish",
   "version": 1,
-  "name": "发布一条查询（服务端记录版）",
+  "name": "发布查询（服务端记录版）",
   "meta": { "page": "server-demo" },
   "steps": [
     {
@@ -30,8 +30,8 @@
       },
       "placement": "top",
       "content": {
-        "title": "第二步：发布后家长才能查到",
-        "body": "发布前家长打开链接会看到「活动暂未开放」。这一步需要你自己点击按钮。"
+        "title": "第二步：发布后家长即可查询",
+        "body": "发布前家长打开链接会看到「活动暂未开放」。此步骤需点击按钮后才会前进。"
       },
       "advance": {
         "mode": "action",

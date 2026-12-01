@@ -36,8 +36,8 @@
 <div class="wrap">
   <h1>只教一次</h1>
   <p class="lede">
-    用 <code>createLocalStore()</code> 把「教过没有」记在 localStorage 里：第一次打开自动教三遍要点，
-    教完以后刷新、换天再来、关掉浏览器再开，都不会再弹。想看效果就点「清掉记录」，等于重新变成一个新人。
+    本页使用 <code>createLocalStore()</code> 将「是否已讲解」记录在 localStorage 中：首次打开时自动讲解三个步骤的要点，
+    讲解完成后刷新页面、次日再次访问或重启浏览器，都不会再次弹出。需要查看效果时点击「清空记录」，等同于一台新设备首次访问。
   </p>
 
   <div class="card">
@@ -46,15 +46,15 @@
       <dt>这条引导</dt><dd id="s-seen">—</dd>
       <dt>进度</dt><dd id="s-status">—</dd>
       <dt>更新于</dt><dd id="s-at">—</dd>
-      <dt>锚点采样</dt><dd id="s-hits">—</dd>
+      <dt>命中统计</dt><dd id="s-hits">—</dd>
     </dl>
     <div class="row" style="margin-top:16px">
-      <button class="primary" id="btn-replay">现在重放一遍</button>
-      <button id="btn-reset">清掉记录（当新用户）</button>
+      <button class="primary" id="btn-replay">重放引导</button>
+      <button id="btn-reset">清空记录（模拟新用户）</button>
     </div>
     <p class="note" style="margin-top:12px">
-      「重放」走 <code>guide.start()</code>，用户主动点的，看过也放；
-      进页面自动那一次走 <code>guide.startOnce()</code>，看过就什么都不画。
+      「重放」调用 <code>guide.start()</code>，由用户主动触发，已看过的流程仍会播放；
+      进页面时的自动播放调用 <code>guide.startOnce()</code>，已看过的流程不再渲染任何内容。
     </p>
   </div>
 
@@ -63,13 +63,13 @@
     <div class="mock">
       <div class="drop" id="upload" data-guide="upload">
         <b>点击选择文件，或把表格拖到这里</b>
-        <span>支持 xls / xlsx / csv，第一行当表头</span>
+        <span>支持 xls / xlsx / csv，第一行作为表头</span>
       </div>
       <div class="row">
         <button id="draft">保存为草稿</button>
         <button class="primary" id="next" data-guide="next">下一步：设置查询</button>
       </div>
-      <p class="note" id="hint">底下的按钮只是靶子，点了只改这行字。</p>
+      <p class="note" id="hint">下方按钮仅用于演示，点击后只修改这一行文字。</p>
     </div>
   </div>
 </div>

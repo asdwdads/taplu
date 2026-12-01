@@ -1,8 +1,8 @@
-/* 服务端记录 —— createHttpStore() 的完整例子（浏览器裸脚本，TapLu 来自全局） */
+/* 服务端记录示例：createHttpStore() 的完整用法（浏览器直接加载的脚本，TapLu 由全局变量提供） */
 /* global TapLu */
 (function () {
   var API = '/api/guides'
-  var USER = 'demo-1201'          // 真实项目里换成登录用户的 id，由后端从会话取
+  var USER = 'demo-1201'          // 真实项目中替换为登录用户的 id，由后端从会话中读取
   var FLOW_KEY = 'server-publish'
 
   var store = TapLu.createHttpStore({
@@ -27,7 +27,7 @@
   function render(debug) {
     var rows = debug && debug.progress ? debug.progress : []
     if (!rows.length) {
-      el('rows').innerHTML = '<tr><td colspan="4">这个账号还没有任何记录</td></tr>'
+      el('rows').innerHTML = '<tr><td colspan="4">该账号暂无记录</td></tr>'
     } else {
       el('rows').innerHTML = rows
         .map(function (item) {
@@ -47,14 +47,23 @@
     )
   }
 
+  var API_HINT =
+    '接口不可用：本页需通过参考后端的同源地址访问。' +
+    '执行 node apps/store-server/server.mjs，然后打开 http://127.0.0.1:4180/apps/demo/server.html'
+
   function refresh() {
     return fetch(API + '/_debug', { headers: { 'x-taplu-user': USER } })
       .then(function (res) {
-        return res.ok ? res.json() : { progress: [], hits: [], misses: [] }
+        if (!res.ok) {
+          el('dump').textContent = API_HINT
+          return { progress: [], hits: [], misses: [] }
+        }
+        return res.json()
       })
       .then(render)
-      .catch(function (error) {
-        el('rows').innerHTML = '<tr><td colspan="4">读取失败：' + error.message + '</td></tr>'
+      .catch(function () {
+        el('rows').innerHTML = '<tr><td colspan="4">接口不可用</td></tr>'
+        el('dump').textContent = API_HINT
       })
   }
 
@@ -70,10 +79,10 @@
   el('btn-refresh').addEventListener('click', refresh)
 
   guide.on('end', function () {
-    setTimeout(refresh, 300)      // 给 saveProgress 一点时间落到服务端
+    setTimeout(refresh, 300)      // 留出时间，等待 saveProgress 写入服务端
   })
 
-  // 进页面先按服务端记录决定教不教：status 为 done 就不打扰
+  // 进入页面时先读取服务端记录，决定是否播放：status 为 done 时不播放
   store.getProgress(FLOW_KEY).then(function (progress) {
     if (!progress || (progress.status !== 'done' && progress.status !== 'skipped')) {
       void guide.start(FLOW_KEY)

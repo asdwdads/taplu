@@ -1,8 +1,8 @@
 # 契约：数据模型与 API（v0.1 草案）
 
-> 这是本项目的**契约文档**。代码照着它填，不照着代码改它。
-> 项目定名 **TapLu**（中文「踏路」）：npm 包名 `taplu` + `@taplu/*`，浏览器全局变量 `TapLu`，仓库目录 `taplu/`。
-> 本文档一句话定位：**一个包 + 一份 JSON，就能在任何网页上跑交互式引导；不装浏览器扩展、不部署后端、`<script>` 直用和 npm 导入同时成立。**
+> 本文档是本项目的**契约文档**。实现以本文档为准；文档不依据实现修改。
+> 项目定名 **TapLu**（中文名「踏路」）：npm 包名 `taplu` + `@taplu/*`，浏览器全局变量 `TapLu`，仓库目录 `taplu/`。
+> 定位：**一个包 + 一份 JSON，即可在任何网页上运行交互式引导；不安装浏览器扩展、不部署后端，`<script>` 直接引用与 npm 导入两种接入方式同时可用。**
 
 ---
 
@@ -18,9 +18,9 @@
 ### 不做（第一版）
 
 - 不做账号体系、不做后台管理界面、不做「平台」。
-- 不做 checklist / survey / banner / resource center（Usertour 那些）。若以后要，另起包，内核不掺。
+- 不做 checklist / survey / banner / resource center（Usertour 的对应功能）。后续如需支持，另起包实现，内核不参与。
 - 不做 A/B、不做漏斗分析。只记「哪步看过、哪步卡住、哪步被跳过」。
-- **包装策略：只做薄包装**（框架无关内核，主人 2026-11-30 定）。Vue/React 适配层不进第一版；但事件 API 必须按“能一行转 `ref`”的形状设计——回调带完整 `GuideState` 快照，不暴露内核内部对象（见 5.3）。
+- **包装策略：只做薄包装**（框架无关内核，2026-11-30 确定）。Vue/React 适配层不进入第一版。事件 API 按「可一行转换为 `ref`」的形式设计：回调携带完整 `GuideState` 快照，不暴露内核内部对象（见 5.3）。
 
 ### 刻意的取舍
 
@@ -37,13 +37,13 @@
 
 | 词 | 含义 |
 |---|---|
-| **flow** | 一条引导线，例如「发布查询（普通）」。有 key、有步骤列表、有启动条件 |
-| **step** | flow 里的一步：指向某个元素（或不指向）、显示一段说明、决定怎么进入下一步 |
-| **target** | 步骤要指向的页面元素，用**候选选择器数组**表达（不是单条选择器，这是自愈的基础） |
-| **advance** | 进入下一步的方式：点按钮 / 自动 / 等用户真操作（事件） |
-| **store** | 存取 flow 和进度的适配器。内核不关心数据存在哪 |
-| **renderer** | 负责画出来的适配器。默认实现基于 driver.js |
-| **controller** | 全局单例，管生命周期、跨页、进度。框架无关 |
+| **flow** | 一条引导流程，例如「发布查询（普通）」。包含 key、步骤列表与启动条件 |
+| **step** | 流程中的一步：指向某个元素（或不指向），显示一段说明，决定如何进入下一步 |
+| **target** | 步骤指向的页面元素，以**候选选择器数组**表达；不使用单条选择器，候选链是自愈的基础 |
+| **advance** | 进入下一步的方式：点击按钮 / 自动 / 等待用户真实操作（事件） |
+| **store** | 读写流程与进度的适配器。内核不关心数据的存放位置 |
+| **renderer** | 负责渲染的适配器。默认实现基于 driver.js |
+| **controller** | 全局单例，管理生命周期、跨页与进度。与框架无关 |
 
 ---
 
@@ -131,14 +131,14 @@ interface GuideSelector {
 }
 ```
 
-**优先级默认顺序**（builder 生成时按这个排，开发者手写也建议按这个）：
+**默认顺位**（builder 生成时按此顺序排列，手写时建议保持一致）：
 
 ```
 data-guide / data-tour 属性  →  id  →  name  →  文本指纹  →  结构路径
    (最稳)                                            (最脆，兜底)
 ```
 
-**为什么不是一条选择器**：结构路径只描述“元素今天在哪”，一次改版就断。候选链让它在断的时候自动降级，并且**把降级这件事上报出去**，让作者知道该补一个 `data-guide` 了。
+**为什么不是一条选择器**：结构路径只描述元素当前的 DOM 位置，页面改版一次即失效。候选链在该情况下自动降级，并**将降级上报**，使作者知道需要补充 `data-guide`。
 
 ### 3.5 跨页：GuideLink
 
@@ -152,17 +152,17 @@ interface GuideLink {
 }
 ```
 
-跨页续播规则（M2 已实现，代码在 `controller.ts` 的 `handoff()` 与 `resume()`）：
+跨页续播规则（M2 已实现，代码位于 `controller.ts` 的 `handoff()` 与 `resume()`）：
 
-1. 当前 flow **正常走完**（`reason === 'done'`）且写了 `next` 时：
-   - `next` 里的 `route` 没写，或者就是当前页 → **本页立刻接着放**下一条 flow；
-   - 写了别的 `route` → 往 `sessionStorage` 写一张便签 `{flowKey, route, carry, at}`，等翻页再用。
-2. 到了那一页，宿主调一句 `guide.resume()`（或传入 `router` 并保持 `autoResume` 默认开，路由变化时自动续）：
-   `route` 匹配且窗口未过期 → 接着放，并**消费掉便签**（只能续一次）。
-3. 窗口 30 分钟（`continueWindowMs` 可改，0 表示不过期），过期便签在读取时自动丢弃——避免用户第二天打开突然弹引导。
-4. 宿主主动 `guide.start(key)` 时优先级高于续播：传了 key 就按传的来。
-5. 路由匹配规则：`undefined`/空串 = 哪一页都算；以 `*` 结尾 = 前缀匹配（`/p/*` 命中 `/p/abc`）；其余 = 忽略查询串、锚点与结尾斜杠后精确比较。**不做隐式前缀**，避免 `/p/abc` 把 `/p/abcdef` 也吃了。
-6. `carryState: true`（缺省）时，便签里带上上一条 flow 的 `meta`，宿主可以用 `guide.pending()?.carry` 取（例如「刚才那个活动 id」）。
+1. 当前流程**正常走完**（`reason === 'done'`）且已写 `next` 时：
+   - `next` 的 `route` 未写，或等于当前页 → **本页立即播放**下一条流程；
+   - 写了其他 `route` → 向 `sessionStorage` 写入便签 `{flowKey, route, carry, at}`，在页面跳转后使用。
+2. 到达目标页后，宿主调用 `guide.resume()`（或传入 `router` 并保持 `autoResume` 默认开启，路由变化时自动续播）：
+   `route` 匹配且窗口未过期 → 继续播放，并**消费该便签**（只可续播一次）。
+3. 窗口为 30 分钟（`continueWindowMs` 可修改，0 表示不过期）。过期便签在读取时丢弃，避免次日打开页面时意外弹出引导。
+4. 宿主主动调用 `guide.start(key)` 时优先级高于续播：传入 key 时按传入值执行。
+5. 路由匹配规则：`undefined`/空串表示任意页面；以 `*` 结尾表示前缀匹配（`/p/*` 命中 `/p/abc`）；其余情况在忽略查询串、锚点与结尾斜杠后精确比较。**不做隐式前缀匹配**，避免 `/p/abc` 误命中 `/p/abcdef`。
+6. `carryState: true`（缺省）时，便签携带上一条流程的 `meta`，宿主可通过 `guide.pending()?.carry` 读取（例如上文中的活动 id）。
 
 ### 3.6 GuideContent
 
@@ -221,7 +221,7 @@ interface GuideAllow {
 }
 ```
 
-> `clickOutside: 'block'` + `close:false` + `skip:false` = 「只能点下一步走完」，客户演示最常用。
+> `clickOutside: 'block'` + `close:false` + `skip:false` 表示用户只能通过「下一步」走完整个流程，该组合常用于客户演示。
 
 ### 3.10 GuideRouteMatch
 
@@ -372,23 +372,23 @@ interface GuideHitReport {
 }
 ```
 
-> 两个上报是同一条链的两端：`reportHit` 说「这次靠兜底过了」，`reportMiss` 说「这次没过」。
-> 只记 miss 会漏掉最危险的那一类——**首选已经失效、但候选链还撑着，页面看起来一切正常**。
+> 两个上报对应同一链路的两种结果：`reportHit` 表示本次由兜底候选命中，`reportMiss` 表示本次全部候选落空。
+> 只记录 miss 会遗漏最需要关注的一类情况：**首选候选已经失效、但候选链仍能命中，页面表现完全正常**。
 
 内置实现：
 
 | 实现 | 包 | 说明 |
 |---|---|---|
-| `createMemoryStore()` | core | 默认。不持久化，测试和 demo 用；`misses` / `hits` 数组可直接读出 |
-| `createSessionStore()` | core | sessionStorage：进度、miss、hit 跟着标签页走，30 分钟 TTL；无痕模式下自动退回内存 |
-| `createLocalStore()` | core | localStorage：进度不再随标签页消失（「这台设备教过了」），`reset(key?)` 清记录；`flow.version` 变了旧进度自动作废；无痕模式下自动退回内存 |
-| `createHttpStore({baseUrl})` | core | 通用 REST：`GET {base}/flows?page=`、`GET {base}/flows/{key}`、`GET {base}/progress/{key}`、`POST {base}/progress`、`POST {base}/miss`、`POST {base}/hit`。任何一次失败都静默降级，不抛给宿主 |
-| `createContinuationStore()` | core | 跨页续播便签，缺省存 sessionStorage（`taplu:continue`） |
+| `createMemoryStore()` | core | 默认。不持久化，用于测试与演示；`misses` / `hits` 数组可直接读出 |
+| `createSessionStore()` | core | sessionStorage：进度、miss、hit 跟随标签页，30 分钟 TTL；无痕模式下退回内存 |
+| `createLocalStore()` | core | localStorage：进度不随标签页消失（同一台设备只展示一次），`reset(key?)` 清除记录；`flow.version` 变化后旧进度自动作废；无痕模式下退回内存 |
+| `createHttpStore({baseUrl})` | core | 通用 REST：`GET {base}/flows?page=`、`GET {base}/flows/{key}`、`GET {base}/progress/{key}`、`POST {base}/progress`、`POST {base}/miss`、`POST {base}/hit`。任意一次请求失败均静默降级，不向宿主抛出异常 |
+| `createContinuationStore()` | core | 跨页续播便签，缺省存于 sessionStorage（`taplu:continue`） |
 
-> 默认用哪个 store，取决于你要回答哪个问题：
-> - 「这一趟做到哪一步了」→ `createSessionStore()`（跨页续播就是它，关标签页作废）。
-> - 「这台设备教过了没有」→ `createLocalStore()`（配 `guide.startOnce(key)`，就是「首次进来才教一遍」）。
-> - 「这个人教过了没有」→ `createHttpStore()`（服务端按用户记，换设备也认）。
+> store 的选择取决于需要回答的问题：
+> - 「本次做到哪一步」→ `createSessionStore()`（跨页续播使用该实现，关闭标签页即作废）。
+> - 「这台设备是否已展示过」→ `createLocalStore()`（配合 `guide.startOnce(key)`，实现「首次访问时展示一次」）。
+> - 「该用户是否已展示过」→ `createHttpStore()`（服务端按用户记录，更换设备后仍然有效）。
 
 ---
 
@@ -464,9 +464,9 @@ guide.off('step', handler)
 guide.on((event: GuideEvent) => void)
 ```
 
-两种订阅形态并存：`on(type, handler)` 给只关心一种事件的人（实参见上，`step` 额外给 `resolved`），`on(handler)` 给要统一处理的人。两者都返回退订函数，`off(type, handler)` 与返回值等价。事件顺序为 `change` → `step`。
+两种订阅形态并存：`on(type, handler)` 用于只关注单一事件的调用方（实参见上，`step` 额外提供 `resolved`），`on(handler)` 用于统一处理全部事件的调用方。两者均返回退订函数，`off(type, handler)` 与返回值等价。事件顺序为 `change` → `step`。
 
-> 事件回调必须带**完整状态快照**，不暴露内核内部对象。这是以后写 `useGuide` 时能一行转成 `ref` 的前提。
+> 事件回调必须携带**完整状态快照**，不暴露内核内部对象。这是后续 `useGuide` 能用一行代码转换为 `ref` 的前提。
 
 ### 5.4 双形态
 
@@ -491,7 +491,7 @@ const { createGuide, createMemoryStore, driverRenderer } = require('taplu')
 
 ### 5.5 适配层：`@taplu/vue`
 
-适配层不是第二套内核。它只做一件事：把**同一条引导的唯一实例**和**组件生命周期**接上。
+适配层不是第二套内核。它的职责只有一项：把**同一条引导的唯一实例**与**组件生命周期**连接起来。
 
 ```ts
 import { getGuide, useGuide, disposeGuide } from '@taplu/vue'
@@ -512,25 +512,21 @@ getGuide({ id: 'publish' })?.next()
 | 层 | 谁 | 生命周期 |
 | --- | --- | --- |
 | 内核 | `createGuide()`（`taplu`） | 由调用方 create/destroy |
-| 实例登记 | `@taplu/vue` 的模块级 `registry`（按 `id` 缓存） | 跨路由存活，只有 `disposeGuide(id)` 才销毁 |
-| 组件绑定 | `useGuide()` | `onMounted` 挂监听、`onBeforeUnmount` **只摘监听** |
+| 实例登记 | `@taplu/vue` 的模块级 `registry`（按 `id` 缓存） | 跨路由存活，仅在 `disposeGuide(id)` 时销毁 |
+| 组件绑定 | `useGuide()` | `onMounted` 建立监听，`onBeforeUnmount` **只移除监听** |
 
 规则：
 
-1. **`useGuide` 从不 `destroy` 实例**。组件卸载只是不再更新 ref——引导本身还在等下一页，
-   跨页续播因此不会被 React/Vue 的生命周期切断。
-2. **同 `id` 必得同实例**。状态用 `shallowRef` + `guide.state()` 兜底初值，所以后挂载的
-   组件看到的是真实进度，不是从第 1 步重来。
-3. **SSR 安全**：`typeof window === 'undefined'` 时 `getGuide()` 返回 `null`，hook 返回
-   全部为空的 refs 与空操作函数，不抛错。
-4. **`vue` 是 peerDependency**，不进包体；IIFE 形态下需要页面先有全局 `Vue` 与 `TapLu`
-   （产物把两者都外置了，`vue.iife.js` 只有 1.6 KB）。
+1. **`useGuide` 不 `destroy` 实例**。组件卸载仅停止更新 ref，引导本身继续等待下一页，跨页续播因此不受 React/Vue 生命周期影响。
+2. **同一 `id` 必为同一实例**。状态使用 `shallowRef`，并以 `guide.state()` 作为初值兜底，后挂载的组件读到的是真实进度，而非从第 1 步重新开始。
+3. **SSR 安全**：`typeof window === 'undefined'` 时 `getGuide()` 返回 `null`，hook 返回全部为空的 refs 与空操作函数，不抛异常。
+4. **`vue` 为 peerDependency**，不进入包体。IIFE 形态下页面需先存在全局 `Vue` 与 `TapLu`（产物已外置两者，`vue.iife.js` 为 1.6 KB）。
 
 ---
 
 ## 6. Renderer 适配器契约
 
-渲染层被关在这个接口后面，将来要换掉 driver.js 不影响上层。
+渲染层封装在该接口之后，更换 driver.js 不影响上层。
 
 ```ts
 interface GuideRenderer {
@@ -560,7 +556,7 @@ interface ShowContext {
 }
 ```
 
-默认实现 `driverRenderer` 用 driver.js 承载：`highlight()` 画遮罩挖洞、`popover` 注入我们的内容结构、`allowClose`/`showButtons`/`disableActiveInteraction` 映射 `allow` 字段。**必须**：把 driver.js 的 `onHighlightStarted` 等钩子里抛的异常吞掉，只 `console.warn`。
+默认实现 `driverRenderer` 由 driver.js 承载：`highlight()` 绘制遮罩并在锚点处挖空，`popover` 注入内容结构，`allowClose`/`showButtons`/`disableActiveInteraction` 映射 `allow` 字段。**必须**捕获 driver.js 的 `onHighlightStarted` 等钩子抛出的异常，仅输出 `console.warn`。
 
 ---
 
@@ -584,16 +580,15 @@ else                        -> 跳过这一步（continueOnMiss）
 
 约束：
 
-- `safeQuery` 必须 try/catch，非法选择器不能抛到宿主。
-- 元素必须可见：判定只看 `isConnected`、`display`、`visibility`，**不看 `getBoundingClientRect`**（jsdom 无布局，靠 rect 会把所有元素判成不可见，单元测试与 SSR 预览全废）。
-- 元素可能在 iframe 内：同源 iframe 要把 `document` 换成 iframe 的 document 再查（一等公民，写进内核）。
-- 元素可能在弹窗里且尚未打开：支持 `waitForElement`（`advance` 之前最多等 N 秒）。
-- 命中后若用了非第一级选择器，**也上报**（`reportHit`，带 `hitLevel`），这是「该补 data-guide 了」的信号，见 7.2。
+- `safeQuery` 必须使用 try/catch，非法选择器不得抛到宿主。
+- 元素必须可见：判定只依据 `isConnected`、`display`、`visibility`，**不依据 `getBoundingClientRect`**（jsdom 无布局，以 rect 判定会把所有元素判为不可见，导致单元测试与 SSR 预览全部失效）。
+- 元素可能在 iframe 内：同源 iframe 需把 `document` 替换为 iframe 的 document 后再查询（内核原生支持）。
+- 元素可能在尚未打开的弹窗内：支持 `waitForElement`（`advance` 之前最多等待 N 秒）。
+- 命中时若使用了非第一级选择器，**同样上报**（`reportHit`，携带 `hitLevel`），该信号表示需要补充 `data-guide`，见 7.2。
 
 ### 7.1 拾取器（反向操作）
 
-解析是 `GuideTarget → Element`，拾取是 `Element → GuideTarget`。两者共用同一套查询与可见性判定，
-所以「点出来的步骤」与「播放时的解析」不会各说各话。
+解析的方向是 `GuideTarget → Element`，拾取的方向是 `Element → GuideTarget`。两者共用同一套查询与可见性判定，因此拾取生成的步骤与播放时的解析结果一致。
 
 ```ts
 pickElement(options?: PickModeOptions): Promise<PickedElement | null>
@@ -615,16 +610,15 @@ isPicking(): boolean
 
 规则：
 
-1. **采集即回验**：每条候选立刻用 resolver 的同一套查询跑一遍，命不中该元素就丢弃——宁可少一条兜底，不留永远命不中的候选。
-2. **`match.max` 只在全唯一时写 1**：所有候选当前都唯一才加这条强约束，将来列表多一行就会按 miss 上报。
-3. **提升只发生在 `data-guide` 上**：点容器里的文字，默认提到最近的 `data-guide` 祖先（4 层内），因为那是作者有意标注的语义块；按住 Alt 点选则精确到最里层。id 与文案不参与提升。
-4. **采集阶段绝不触发页面业务**：监听全部走 capture，`click` 一律 `preventDefault + stopPropagation`——「点一下这个删除按钮」在采集时不能真的把数据删了。
-5. **同一时刻只允许一个拾取会话**：新的 `pickElement()` 会取消上一次（旧 Promise 以 `null` 结束，调用方不会被吊死）；Esc / 右键 / `AbortSignal` 都能取消。
+1. **采集即回验**：每条候选立即用 resolver 的同一套查询执行一次，未能命中该元素即丢弃。宁可少一条兜底候选，也不保留始终无法命中的候选。
+2. **`match.max` 仅在全部唯一时写 1**：所有候选当前均唯一时才添加该强约束；将来列表增加一行就会按 miss 上报。
+3. **提升只发生在 `data-guide` 上**：点选容器内的文字时，默认提升到最近的 `data-guide` 祖先（4 层以内），该祖先为作者标注的语义块；按住 Alt 点选则精确到最内层元素。id 与文案不参与提升。
+4. **采集阶段不触发页面业务**：监听全部使用 capture，`click` 一律 `preventDefault + stopPropagation`，避免采集时真实触发「删除」「提交」等操作。
+5. **同一时刻只允许一个拾取会话**：新的 `pickElement()` 会取消上一次（旧 Promise 以 `null` 结束，调用方不会挂起等待）；Esc、右键与 `AbortSignal` 均可取消。
 
-### 7.2 锚点健康度（顺位排行）
+### 7.2 锚点健康度（顺位汇总）
 
-自愈让引导「不会因为改版就炸」，但代价是问题被藏起来了：降级到第三条候选仍然照着跑，
-页面上没人看得出来，直到最后一条候选也失配。所以每步都要记「这次是第几顺位命中的」。
+自愈使引导在改版后仍能播放，代价是问题被隐藏：命中降级到第三条候选时播放照常继续，页面上没有可见异常，直到最后一条候选也失配。因此每一步都需要记录本次命中的顺位。
 
 ```ts
 summarizeHits(
@@ -648,14 +642,13 @@ hitLevelLabel(level: number): string  // '首选命中' / '第 n 顺位' / '未�
 
 规则：
 
-1. **两个来源合流**：`reportHit` 与 `reportMiss` 一起进表，才能分清「一直健康」「一直靠兜底」「已经挂了」。
-2. **`worstLevel` 记得住最差**：一旦出现过落空就固定为 `-1`，后面的顺利命中不能把它洗白——历史污点正是要看的。
-3. **排序按「该修的程度」**：落空权重 100、兜底 10，同分看最近时间。
-4. **纯说明卡不计入**：没有 `target` 的居中步骤既不算命中也不算落空（`hitLevel = -2`）。
-5. **只做诊断，不影响播放**：统计出来的排行不会自动改 flow，要不要补 `data-guide` 由人决定。
+1. **两个来源合流**：`reportHit` 与 `reportMiss` 一并进表，才能区分「始终健康」「持续依赖兜底」与「已完全失效」。
+2. **`worstLevel` 记录最差顺位**：一旦出现过落空即固定为 `-1`，后续正常命中不改变该值。历史异常是需要观察的对象。
+3. **按修复紧迫程度排序**：落空权重 100，兜底权重 10；同分时按最近时间排序。
+4. **纯说明卡不计入**：无 `target` 的居中步骤既不计为命中，也不计为落空（`hitLevel = -2`）。
+5. **仅做诊断，不影响播放**：统计结果不会自动修改流程，是否补充 `data-guide` 由人工决定。
 
-配置台的做法：预览时的 store 包一层记账（`reportHit` + `reportMiss` 都写进 `localStorage` 的
-`<storageKey>:hits`，上限 400 条），面板「锚点健康度」把排行画出来——预览走一遍就知道哪几步在靠兜底。
+配置台的做法是：预览时对 store 增加一层记录（`reportHit` 与 `reportMiss` 均写入 `localStorage` 的 `<storageKey>:hits`，上限 400 条），面板的「锚点健康度」据此展示汇总，预览一次即可看出哪些步骤依赖兜底。
 
 ### 7.3 配置台：跨页编辑与 iframe 内预览
 
@@ -669,7 +662,7 @@ setNext(draft, { flowKey?: string; route?: string; carryState?: boolean }): void
 ```
 
 - `flowKey` 留空 = 到此为止，导出的 flow 不带 `next`（`delete draft.next`）。
-- `route` 留空 = 就在本页接着放；内核本来就允许「同一页上第二段引导」，不必编一个假路由。
+- `route` 留空表示在当前页继续播放；内核允许「同一页上的第二段引导」，无需构造虚拟路由。
 - `carryState` 只有为真才写进 JSON，缺省不占位。
 - 多分支（一个步骤走完去不同的 flow）需要条件表达式，本版不做：`next` 仍是数组，等真有
   需求再定 `when` 的形状，不提前造语法。
@@ -686,27 +679,20 @@ createBuilder({
 
 规则：
 
-1. **遮罩必须画在它自己的文档里**。driver.js 只操作「它所在的 document」，宿主窗口里创建的
-   实例盖不住 iframe 里的元素。所以 `frame` 存在时，配置台把 `taplu.iife.js` 与 `taplu.css`
-   注入 iframe 的 `head`，在 iframe 的 window 里 `createGuide`，并用 `root: frame.contentDocument`
-   指定挂载点。
-2. **JS 与 CSS 必须一起注入**。只注入 JS 时气泡没有层级，会被遮罩的 SVG 挡住——看起来像
-   「点击没反应」，实际是点在了遮罩上。
-3. **跨 realm 不能用宿主的 `instanceof`**。iframe 里的元素不是宿主 realm 的 `Element` 实例，
-   `node instanceof Element` 恒为 false。拾取器一律用 `doc.defaultView.Element` 判定
-   （`pick.ts` 的 `asElement()`）。
-4. **注入失败要说清楚**：`script.onload` 后仍找不到 `TapLu.createGuide` 就抛
-   「可能是 CSP 挡住了外部脚本」，而不是静默不预览。
+1. **遮罩必须绘制在目标元素所在的文档中**。driver.js 只操作其所在的 document，在宿主窗口中创建的实例无法覆盖 iframe 内的元素。因此 `frame` 存在时，配置台把 `taplu.iife.js` 与 `taplu.css` 注入 iframe 的 `head`，在 iframe 的 window 中调用 `createGuide`，并以 `root: frame.contentDocument` 指定挂载点。
+2. **JS 与 CSS 必须成对注入**。仅注入 JS 时气泡缺少层级，会被遮罩的 SVG 遮挡，表现为点击无响应，实际是点击落在遮罩上。
+3. **跨 realm 不能使用宿主的 `instanceof`**。iframe 中的元素不是宿主 realm 的 `Element` 实例，`node instanceof Element` 恒为 false。拾取器统一使用 `doc.defaultView.Element` 判定（`pick.ts` 的 `asElement()`）。
+4. **注入失败必须明确报错**：`script.onload` 之后仍找不到 `TapLu.createGuide` 时抛出「可能是 CSP 挡住了外部脚本」，不静默跳过预览。
 
 ---
 
 ## 8. 错误与降级原则
 
-1. **绝不阻断宿主页面**：所有内部异常 `try/catch` + `console.warn`，通过 `onError` 抛给宿主，页面照常可用。
-2. **绝不锁死用户**：任何“必须操作”的超时后必须给出出路（`hint` / `skip` / `abort`）。
-3. **数据坏了不白屏**：JSON 校验失败（zod/schema）→ 报错并放弃该 flow，不影响其他 flow。
-4. **单页多 flow 冲突**：同一时刻只允许一条 flow 播放；新 flow 进队，等当前结束。
-5. **一次性标记**：只有 `status='done'` 才写“不再自动弹”；`skipped` 也写（默认），但 `resetProgress` 能清掉。
+1. **不阻断宿主页面**：内部异常一律 `try/catch` + `console.warn`，并通过 `onError` 通知宿主，页面保持可用。
+2. **不锁定用户**：任何「必须操作」在超时后必须给出出口（`hint` / `skip` / `abort`）。
+3. **数据异常不导致白屏**：JSON 校验失败（zod/schema）时报告错误并放弃该流程，不影响其他流程。
+4. **单页多流程冲突**：同一时刻只允许一条流程播放；新流程进入队列，等待当前流程结束。
+5. **一次性标记**：仅 `status='done'` 写入「不再自动弹出」；`skipped` 同样写入（默认行为），可通过 `resetProgress` 清除。
 
 ---
 
@@ -752,12 +738,12 @@ core 的构建产物：
 
 ---
 
-## 11. 待拍板（需要主人定）
+## 11. 待定事项
 
-1. **是否现在就做 builder，还是先手写 JSON 验证内核？** 建议：先内核 + 手写 JSON，跑通一条线，再上 builder。
-2. **主题系统做到什么程度？** 只做「一组变量」够用，还是像竞品那样支持多主题切换 + 自定义 CSS 注入？建议第一版只做变量 + 一个自定义 CSS 逃生舱。
-3. **`html` block 默认关闭**是否合适？（有 XSS 风险，但客户常要放视频/图表）
-4. **许可证**：内核 Apache-2.0（推荐，带专利授权）；builder 同许可还是保留商业化空间？
+1. **builder 的开发时机：立即实现，或先手写 JSON 验证内核？** 建议先完成内核与手写 JSON，确认一条完整链路可用后再实现 builder。
+2. **主题系统的范围**：仅提供一组变量是否足够，或需要像同类产品那样支持多主题切换与自定义 CSS 注入？建议第一版只做变量，并提供自定义 CSS 的扩展入口。
+3. **`html` block 默认关闭**是否合适（存在 XSS 风险，但客户常需嵌入视频与图表）。
+4. **许可证**：内核采用 Apache-2.0（推荐，包含专利授权）；builder 采用同一许可，或保留商业化空间。
 
 ---
 
@@ -765,29 +751,29 @@ core 的构建产物：
 
 | 日期 | 决策 | 理由 |
 |---|---|---|
-| 11-30 | 渲染层用 driver.js（MIT、零依赖、ESM/CJS/IIFE 三种产物现成），藏在 `GuideRenderer` 接口后 | 遮罩挖洞/定位/滚动是最难调的部分；接口隔开，将来换自研不动上层。**intro.js / shepherd.js 是 AGPL-3.0，一律不引入** |
-| 11-30 | 目标用**候选链**而非单条选择器，命中后上报 `hitLevel` | 结构选择器一次改版就断；竞品把责任推给开发者手写 `data-tour`，我们把它变成可观测数据 |
-| 11-30 | 内核不含“当前页面”概念，路由由宿主注入 `router` 钩子 | 宿主可能是 history / hash / 小程序 web-view，内核猜不准 |
-| 11-30 | 跨页用 flow 串联 + sessionStorage（30 分钟窗口），一步之内不跨页 | 模型简单、可读、可单独测试；避免“一条 flow 跨 N 个页面”带来的状态地狱 |
-| 11-30 | 包装只做**薄包装**（框架无关），不做 `useGuide` | 维护面最小、换框架不重做；事件回调带完整状态快照，以后加包装只需薄转发（约 1 人日/框架） |
-| 11-30 | 定位为**开源项目**（Apache-2.0 内核） | 主人要一个拿得出手的作品；也避免被收费平台卡脖子 |
-| 11-30 | 不做 open-core 的“目录歧视”授权 | Usertour 那种 `ee`/`enterprise` 目录另有许可的做法，会让自托管客户不敢用 |
-| 12-01 | 跨页便签放 **sessionStorage**（`taplu:continue`），消费一次即清；30 分钟窗口 | 换页就是换文档，内存必丢；窗口过期自动丢，避免第二天突然弹引导 |
-| 12-01 | 路由匹配**显式**：不写=任意页，尾星=前缀，其余精确（忽略查询串/锚点/尾斜杠） | 「隐式前缀」会让 `/p/abc` 吃掉 `/p/abcdef`，这种 bug 出现在引导里用户只会觉得「它乱弹」 |
-| 12-01 | `next` 的 `route` 不写时**本页立刻接着放** | 不然「紧接着再讲一步」要绕一大圈给个假路由 |
-| 12-01 | 进度实现先做 `createSessionStore`，不做 `localStore` | 第一版要的是「这一趟教完」，不是跨会话统计；localStorage 的永久语义反而容易变成「永远不再提示」 |
-| 12-01 | 补 `createLocalStore()` 与 `guide.startOnce()`，并保留「只有 done / skipped 算看过」 | 真实接入方要的是「同一台设备只教一次」，之前只能靠 httpStore 自带后端；`flow.start.once === false` 可让作者显式要求每次都放 |
+| 11-30 | 渲染层采用 driver.js（MIT 许可、零依赖、提供 ESM/CJS/IIFE 三种产物），封装在 `GuideRenderer` 接口之后 | 遮罩挖空、定位与滚动是最难调整的部分；接口隔离后，更换自研实现不影响上层。**intro.js / shepherd.js 为 AGPL-3.0，一律不引入** |
+| 11-30 | 目标采用**候选链**而非单条选择器，命中后上报 `hitLevel` | 结构选择器在页面改版后即失效；同类产品要求开发者手写 `data-tour`，本项目将定位结果转为可观测数据 |
+| 11-30 | 内核不包含「当前页面」概念，路由由宿主注入 `router` 钩子 | 宿主路由形式多样（history / hash / 小程序 web-view），内核无法准确推断 |
+| 11-30 | 跨页采用流程串联 + sessionStorage（30 分钟窗口），单个步骤不跨页 | 模型简单、可读、可单独测试；避免一条流程跨 N 个页面导致状态难以维护 |
+| 11-30 | 包装只做**薄包装**（框架无关），不做 `useGuide` | 维护成本最低，更换框架无需重做；事件回调携带完整状态快照，后续增加包装只需薄转发（约 1 人日/框架） |
+| 11-30 | 定位为**开源项目**（Apache-2.0 内核） | 需要一个可对外交付的完整成品；同时避免受商业平台限制 |
+| 11-30 | 不做 open-core 的分目录授权 | Usertour 对 `ee`/`enterprise` 目录另行授权的做法会阻碍自托管客户采用 |
+| 12-01 | 跨页便签存放于 **sessionStorage**（`taplu:continue`），消费一次即清除；窗口 30 分钟 | 换页即换文档，内存状态必然丢失；窗口过期后自动丢弃，避免次日意外弹出引导 |
+| 12-01 | 路由匹配**显式**：不写表示任意页，尾星表示前缀，其余精确匹配（忽略查询串/锚点/尾斜杠） | 隐式前缀会使 `/p/abc` 误命中 `/p/abcdef`；此类缺陷在引导中的表现为在不相关页面弹出 |
+| 12-01 | `next` 的 `route` 未写时**本页立即继续播放** | 否则在同一页追加一个步骤需要虚构一个路由 |
+| 12-01 | 进度实现先做 `createSessionStore`，不做 `localStore` | 第一版关注本次流程的完成情况，而非跨会话统计；localStorage 的永久语义容易导致「永远不再提示」 |
+| 12-01 | 补 `createLocalStore()` 与 `guide.startOnce()`，并保留「仅 done / skipped 计为已看过」 | 实际接入方需要「同一台设备只展示一次」，此前只能依赖 httpStore 配套后端；`flow.start.once === false` 允许作者显式要求每次都播放 |
 
-- **2026-12-01（M3）**：拾取器只采「能用 resolver 回验命中的候选」，命不中就丢弃——不留永远命不中的兜底。理由是候选链的价值在于「能用」，多一条永远错的候选只会让断链报告失真。
-- **2026-12-01（M3）**：点容器内的文字默认提升到最近的 `data-guide` 祖先（4 层内），Alt 点选不提升。理由是 `data-guide` 是作者有意标注的语义块，而 id/文案常落在叶子上。
-- **2026-12-01（M3）**：事件订阅同时支持 `on(handler)` 与 `on(type, handler)`；后者 `step` 事件额外给 `resolved`。理由是契约 5.3 早就这么写，而实现一度只有前者——契约优先，改实现。
-- **2026-12-01（M4b）**：命中顺位也上报（`reportHit` + `hit` 事件 + `POST {base}/hit`），而不只在落空时上报。理由是「首选失效但兜底撑住」是静默故障，只记 miss 等于把最危险的一类漏掉。
-- **2026-12-01（M4b）**：`worstLevel` 一旦出现落空就固定 `-1`，不被后续成功洗白。理由是排行是给维护者看「哪里曾经烂过」，历史污点不能自愈。
-- **2026-12-01（M4b）**：配置台的命中记账放在 builder 的 store 装饰层（`localStorage` 的 `<storageKey>:hits`，上限 400 条），不进内核。理由是 inner core 不该为某个审计面板引入持久化策略。
-- **2026-12-01（M6a）**：配置台只编辑**一条**跨页链路（`flowKey` + `route` + `carryState`），多分支留到有真实需求再定语法。理由是条件表达式一旦提前造出来，就要同时定义求值时机、状态可见性、与 `carryState` 的关系，代价远超收益。
-- **2026-12-01（M6a）**：iframe 内预览走「注入播放器到 iframe 自己的文档」，不在宿主里代理。理由是 driver.js 只能操作它所在的 document，任何「在宿主画、往 iframe 投」的方案都做不到遮罩挖洞。
-- **2026-12-01（M6a）**：注入时 JS 与 CSS 必须成对注入。只注入 JS 时气泡被遮罩 SVG 挡住，表现为「点不动」，排查成本高。
-- **2026-12-01（M6a）**：拾取器判定元素一律用 `doc.defaultView.Element`，不用宿主 `instanceof`。理由是跨 realm 的实例判定恒假，症状是「点击被吞掉但不报错」。
-- **2026-12-01（M6b）**：适配层只做薄转发，Vue 的生命周期只用来**挂/摘监听**，不持有引导实例。理由是跨页续播必须活过组件卸载；把实例放进组件状态是这类方案最常见的断法。
-- **2026-12-01（M6b）**：实例按 `id` 缓存在模块级 `registry`，`disposeGuide()` 才销毁。理由是同一条新手引导会横跨多个路由，每个都 `createGuide` 会得到互不相认的多份进度。
-- **2026-12-01（M6b）**：`vue` 走 peerDependency 且 IIFE 外置。理由是打第二份 Vue 进包会与宿主那份运行时打架（不同副本的 `ref` 互相不认识）。
+- **2026-12-01（M3）**：拾取器只采集「能通过 resolver 回验命中的候选」，未命中即丢弃，不保留始终无法命中的兜底候选。理由是候选链的价值在于可用性，多一条始终错误的候选会使断链报告失真。
+- **2026-12-01（M3）**：点选容器内的文字时默认提升到最近的 `data-guide` 祖先（4 层以内），Alt 点选不提升。理由是 `data-guide` 是作者标注的语义块，而 id 与文案通常位于叶子节点。
+- **2026-12-01（M3）**：事件订阅同时支持 `on(handler)` 与 `on(type, handler)`，后者在 `step` 事件中额外提供 `resolved`。理由是契约 5.3 已作此定义，而实现曾只支持前者；以契约为准，修改实现。
+- **2026-12-01（M4b）**：命中顺位同样上报（`reportHit` + `hit` 事件 + `POST {base}/hit`），不只在上报落空时记录。理由是「首选失效但兜底命中」属于静默故障，只记录 miss 会遗漏该风险类型。
+- **2026-12-01（M4b）**：`worstLevel` 一旦出现落空即固定为 `-1`，后续成功命中不改变该值。理由是汇总用于向维护者呈现历史异常，该类记录不随成功命中清除。
+- **2026-12-01（M4b）**：配置台的命中记录位于 builder 的 store 装饰层（`localStorage` 的 `<storageKey>:hits`，上限 400 条），不进入内核。理由是内核不应为某个审计面板引入持久化策略。
+- **2026-12-01（M6a）**：配置台只编辑**一条**跨页链路（`flowKey` + `route` + `carryState`），多分支语法在有真实需求后再定义。理由是条件表达式若提前实现，需同时定义求值时机、状态可见性及其与 `carryState` 的关系，成本远高于收益。
+- **2026-12-01（M6a）**：iframe 内预览采用「向 iframe 自己的文档注入播放器」的方式，不在宿主文档中代理。理由是 driver.js 只能操作其所在的 document，在宿主绘制再投射到 iframe 的方案无法实现遮罩挖空。
+- **2026-12-01（M6a）**：注入时 JS 与 CSS 必须成对注入。仅注入 JS 时气泡会被遮罩 SVG 遮挡，表现为点击无响应，排查成本较高。
+- **2026-12-01（M6a）**：拾取器判定元素统一使用 `doc.defaultView.Element`，不使用宿主的 `instanceof`。理由是跨 realm 的实例判定恒为假，表现为点击被忽略且不报错。
+- **2026-12-01（M6b）**：适配层只做薄转发，Vue 生命周期仅用于**建立与移除监听**，不持有引导实例。理由是跨页续播必须在组件卸载后继续生效；将实例放入组件状态是该类方案最常见的失败方式。
+- **2026-12-01（M6b）**：实例按 `id` 缓存在模块级 `registry`，仅在 `disposeGuide()` 时销毁。理由是同一引导会跨多个路由，逐路由调用 `createGuide` 会产生互不共享的多份进度。
+- **2026-12-01（M6b）**：`vue` 采用 peerDependency，IIFE 形态外置。理由是打入第二份 Vue 会与宿主运行时冲突（不同副本的 `ref` 互不识别）。

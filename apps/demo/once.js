@@ -1,11 +1,11 @@
-/* 「只教一次」——localStore 记账 + startOnce 的完整例子（浏览器裸脚本，走 <script>；TapLu 来自全局） */
+/* 「只教一次」示例：localStore 记录进度 + startOnce 的完整用法（浏览器直接加载的脚本，通过 <script> 引入；TapLu 由全局变量提供） */
 /* global TapLu */
 (function () {
   var flow = {
     schemaVersion: 1,
     key: 'demo-once',
     version: 1,
-    name: '第一次发查询要知道的三件事',
+    name: '首次发布查询的三个要点',
     start: { trigger: 'first-visit', once: true },
     steps: [
       {
@@ -18,8 +18,8 @@
         },
         placement: 'bottom',
         content: {
-          title: '第一步：把名单传上来',
-          body: '第一行当表头，一列一个查询条件。传完系统会先给你看一眼解析结果。'
+          title: '第一步：上传名单',
+          body: '第一行作为表头，一列对应一个查询条件。上传完成后系统会先显示解析结果供核对。'
         },
         allow: { clickOutside: 'skip' }
       },
@@ -33,8 +33,8 @@
         },
         placement: 'top',
         content: {
-          title: '第二步：随时存草稿',
-          body: '改到一半可以先存着，草稿不会出现在家长那边。'
+          title: '第二步：保存草稿',
+          body: '编辑过程中可随时保存草稿，草稿不会显示在家长端。'
         }
       },
       {
@@ -47,8 +47,8 @@
         },
         placement: 'top',
         content: {
-          title: '第三步：下一步去设置查询',
-          body: '这一步得你自己点——点了才说明你找到了。设置页里改的也是草稿，发布后才生效。'
+          title: '第三步：进入设置查询',
+          body: '这一步需点击按钮后才会前进。设置页中的修改同样写入草稿，发布后才生效。'
         },
         advance: {
           mode: 'action',
@@ -77,18 +77,18 @@
     var at = progress ? new Date(progress.updatedAt) : null
 
     el('s-seen').innerHTML = seen
-      ? '<span class="tag on">看过，不会再自动弹</span>'
-      : '<span class="tag">没看过' + (pending ? '（但有跨页便签）' : '') + '</span>'
+      ? '<span class="tag on">已看过，不再自动弹出</span>'
+      : '<span class="tag">未看过' + (pending ? '（存在跨页续播记录）' : '') + '</span>'
     el('s-status').textContent = progress ? progress.status + '（第 ' + (progress.stepIndex + 1) + ' 步）' : '没有记录'
     el('s-at').textContent = at ? at.toLocaleString('zh-CN') : '—'
-    el('s-hits').textContent = store.hits.length + ' 条命中 / ' + store.misses.length + ' 条落空'
+    el('s-hits').textContent = store.hits.length + ' 条命中 / ' + store.misses.length + ' 条断链'
   }
 
   guide.on('step', function (state, resolved) {
     el('hint').textContent = '第 ' + (resolved.step ? state.index + 1 : state.index + 1) + ' 步：' + (resolved.step.content && resolved.step.content.title ? resolved.step.content.title : resolved.step.id)
   })
   guide.on('end', function (payload) {
-    el('hint').textContent = '引导结束了（' + payload.reason + '），下面这行记录已经写进 localStorage。'
+    el('hint').textContent = '引导已结束（' + payload.reason + '），下方记录已写入 localStorage。'
     render()
   })
 
@@ -97,14 +97,14 @@
   })
   el('btn-reset').addEventListener('click', function () {
     store.reset(flow.key)
-    el('hint').textContent = '记录清掉了。刷新页面，它就会像第一次进来一样自动教你一遍。'
+    el('hint').textContent = '记录已清空。刷新页面后将按首次访问处理，自动播放一次引导。'
     render()
   })
   el('next').addEventListener('click', function () {
-    el('hint').textContent = '（靶子被点了：真实系统这里会跳到设置页）'
+    el('hint').textContent = '（示例按钮被点击：真实系统中此处会跳转到设置页）'
   })
 
   render()
-  // 关键一行：没看过才教。看过就返回 false，一个像素都不画。
+  // 关键一行：仅在未看过时播放。已看过时返回 false，不渲染任何内容。
   void guide.startOnce(flow.key).then(render)
 })()

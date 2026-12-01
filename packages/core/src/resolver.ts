@@ -1,26 +1,26 @@
 import type { GuideExpect, GuideSelector, GuideTarget } from './types'
 
 /**
- * 候选链解析 —— TapLu 的自愈能力全在这一个文件里。
+ * 候选选择器解析：TapLu 的锚点自愈能力由本文件实现。
  *
- * 为什么不是「一个 CSS 选择器走天下」：
- *   页面改一次 class、加一层 wrapper、把 <button> 换成 <div>，
- *   nth-child 整条链就错位，教程静默失效，作者毫不知情。
- * 这里的做法是给每个目标配一条候选链（语义属性 → id → name → 文案 → 结构路径），
- * 从最稳的开始试，命中即止，并把「命中在第几顺位」记下来。
- * 第一顺位命中 = 页面健康；命中到第 4 顺位 = 页面正在腐烂，该修了。
+ * 不使用单一 CSS 选择器的原因：
+ *   页面改动一次 class、增加一层容器、把 <button> 改为 <div>，
+ *   nth-of-type 链路即发生错位，引导静默失效，作者无法察觉。
+ * 本实现的作法是给每个锚点配置一组候选选择器（语义属性 → id → name → 文案 → 结构路径），
+ * 按稳定性从高到低依次尝试，命中即止，并记录命中的顺位。
+ * 首选命中表示页面稳定；降到第 4 顺位表示候选选择器已失效，需要修复。
  */
 
 export interface ResolveResult {
   element: Element | null
   /** -1 表示全部候选都落空 */
   hitLevel: number
-  /** 实际尝试过的选择器描述，出问题时报给作者看 */
+  /** 实际尝试过的选择器描述，用于排查问题 */
   triedSelectors: string[]
 }
 
 export interface ResolveOptions {
-  /** 从哪个节点开始找，缺省 document */
+  /** 解析起点，缺省 document */
   root?: ParentNode
   /** 调试输出 */
   onDebug?: (message: string) => void
@@ -51,7 +51,7 @@ function safeQuery(scope: ParentNode, selector: string): Element | null {
   try {
     return scope.querySelector(selector)
   } catch {
-    // 作者手写的选择器语法错误不该让整条引导崩掉，跳过这一条候选
+    // 作者手写的选择器语法错误不应中断引导，跳过该候选选择器
     return null
   }
 }
@@ -66,11 +66,11 @@ function safeQueryAll(scope: ParentNode, selector: string): Element[] {
 }
 
 /**
- * 按 kind 把一个 GuideSelector 翻成 CSS 选择器并返回**全部**匹配。
+ * 按 kind 将 GuideSelector 转换为 CSS 选择器，并返回**全部**匹配元素。
  *
- * 为什么返回数组而不是第一个：页面里同一个语义属性可能被复用（列表里 20 个
- * 「更多」按钮），expect 里的 tag/文案正是用来在这些同名元素里挑出对的那个。
- * 只取第一个会在「列表第一项不是我们要的那行」时误判成选对了。
+ * 返回数组而非首个匹配元素：同一语义属性可能被多处复用（例如列表内的多个
+ * 「更多」按钮），expect 中的 tag 与文案用于在这些同名元素中确定正确的一项。
+ * 只取首个匹配元素会在首选元素不符时误判为命中。
  */
 export function queryAllBySelector(selector: GuideSelector, root: ParentNode): Element[] {
   const scope = selector.scope ? (safeQuery(root, selector.scope) ?? root) : root
@@ -124,11 +124,11 @@ export function matchesExpect(element: Element, expect?: GuideExpect): boolean {
 }
 
 /**
- * 可见性判断：只做「结构上确定不可见」的检查（display:none / visibility:hidden / 不在文档里）。
+ * 可见性判断：仅检查结构上确定不可见的情况（display:none / visibility:hidden / 未挂载到文档）。
  *
- * 刻意不做 getBoundingClientRect 判断——jsdom 没有布局，rect 永远是 0，
- * 那会让单元测试里所有元素都被判成不可见，也会让 SSR 预渲染环境误伤。
- * 元素被滚出视口不该算「不存在」，driver.js 会自己 scrollIntoView。
+ * 不使用 getBoundingClientRect 判断：jsdom 没有布局，rect 恒为 0，
+ * 会导致单元测试中所有元素都被判为不可见，也会使 SSR 预渲染环境误判。
+ * 元素滚出视口不属于不可见，driver.js 会执行 scrollIntoView。
  */
 export function isVisible(element: Element): boolean {
   if (!element.isConnected) return false
@@ -164,7 +164,7 @@ function checkCount(target: GuideTarget, count: number): boolean {
 }
 
 /**
- * 解析目标元素。找不到返回 element:null，由调用方按 onMiss 决定跳过/居中/中止。
+ * 解析锚点元素。未命中时返回 element:null，由调用方按 onMiss 选择跳过、居中或中止。
  */
 export function resolveTarget(target: GuideTarget, options: ResolveOptions = {}): ResolveResult {
   const root = options.root ?? document
@@ -204,8 +204,8 @@ export interface WaitOptions extends ResolveOptions {
 }
 
 /**
- * 等到元素出现，用于「上一步操作让页面异步渲染了下一步的目标」。
- * 超时返回最后一次解析结果（element 为 null），不抛错——引导不该因为页面慢就炸。
+ * 等待元素出现，用于上一步操作后页面异步渲染下一步锚点的场景。
+ * 超时返回最后一次解析结果（element 为 null），不抛出异常：页面加载较慢不应中断引导。
  */
 export function waitForTarget(
   target: GuideTarget,
@@ -240,7 +240,7 @@ export function waitForTarget(
       timer = setTimeout(attempt, intervalMs)
     }
 
-    // 第一次轮询之前先挂观察者：DOM 一变就立刻重试，别死等定时器
+    // 首次轮询前注册观察者：DOM 发生变化时立即重试，不依赖定时器轮询
     const rootNode = (options.root ?? document) as Node
     if (typeof MutationObserver !== 'undefined' && rootNode) {
       observer = new MutationObserver(() => {

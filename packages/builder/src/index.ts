@@ -28,27 +28,27 @@ import {
 import { createPanel, type PanelCore } from './panel'
 
 /**
- * 配置台：把「写引导」从手写 JSON 变成「在页面上点两下」。
+ * 配置台：将撰写引导流程从手写 JSON 改为在页面上直接选取。
  *
- * 它复用内核的拾取器（`pickElement`）与播放器（`createGuide`），自己只负责
- * 三件事：维护草稿、把草稿画成面板、把草稿导出成 `GuideFlow`。
- * 因此配置台不引入第二套解析逻辑 —— 点出来的步骤，跑起来就是同一套候选链。
+ * 复用内核的拾取器（`pickElement`）与播放器（`createGuide`），自身只负责
+ * 三件事：维护草稿、将草稿渲染为面板、将草稿导出为 `GuideFlow`。
+ * 因此配置台不引入第二套解析逻辑：选取生成的步骤与运行时使用同一组候选选择器。
  */
 export interface BuilderOptions {
-  /** 面板挂到哪个元素里，缺省挂到 body（固定右侧抽屉） */
+  /** 面板挂载到哪个元素内，缺省挂载到 body（固定右侧抽屉） */
   mount?: Element | string | null
   /**
-   * 同源 iframe：拾取与预览都在 iframe 的文档里进行。
-   * 预览需要往 iframe 里注入一份播放器（driver.js 只画自己所在的 document），
-   * 注入的脚本地址见 `playerUrl`。
+   * 同源 iframe：拾取与预览均在 iframe 文档内进行。
+   * 预览需要向 iframe 注入播放器（driver.js 只在其所在的 document 内绘制），
+   * 注入脚本地址见 `playerUrl`。
    */
   frame?: HTMLIFrameElement | null
   /**
-   * iframe 预览要注入的 `taplu.iife.js` 地址。缺省会去宿主页面的 `<script src>` 里认。
+   * iframe 预览需注入的 `taplu.iife.js` 地址。缺省从宿主页面的 `<script src>` 中识别。
    */
   playerUrl?: string
   /**
-   * 配套的 `taplu.css`（遮罩与气泡的样式）。缺省从 `playerUrl` 推出来。
+   * 配套的 `taplu.css`（遮罩与气泡样式）。缺省由 `playerUrl` 推导。
    */
   playerCssUrl?: string
   /** 草稿持久化的键，传 null 关闭持久化；缺省 `taplu:builder:draft` */
@@ -57,7 +57,7 @@ export interface BuilderOptions {
   key?: string
   /** 初始草稿（导入一份已有 flow） */
   flow?: GuideFlow | null
-  /** 导出回调：拿到最终 JSON，可自行存后端 */
+  /** 导出回调：收到最终 JSON，可自行保存到服务端 */
   onExport?: (flow: GuideFlow) => void
 }
 
@@ -70,18 +70,18 @@ export interface BuilderInstance {
   destroy(): void
   getFlow(): GuideFlow
   setFlow(flow: GuideFlow): void
-  /** 进入拾取模式；传 replaceIndex 则是替换某一步的目标 */
+  /** 进入拾取模式；传入 replaceIndex 时替换该步骤的锚点 */
   pick(replaceIndex?: number): Promise<boolean>
   preview(): Promise<void>
   stop(): void
-  /** 锚点健康度排行：预览时记下的命中顺位，最该修的在前 */
+  /** 锚点健康度统计：预览期间记录的命中顺位，稳定性最差的在前 */
   hits(): HitStatsRow[]
   clearHits(): void
   on(event: BuilderEvent, handler: (payload?: unknown) => void): () => void
 }
 
 const DEFAULT_STORAGE_KEY = 'taplu:builder:draft'
-/** 命中上报最多留这么多条，够排行了，别把 localStorage 撑爆 */
+/** 命中上报保留上限，避免写满 localStorage */
 const MAX_HIT_REPORTS = 400
 
 interface StoredDraft {
@@ -92,7 +92,7 @@ interface StoredDraft {
 function resolveMount(mount: BuilderOptions['mount']): Element {
   if (typeof mount === 'string') {
     const found = document.querySelector(mount)
-    if (!found) throw new Error(`TapLu builder: 找不到挂载点 ${mount}`)
+    if (!found) throw new Error(`TapLu builder: 未找到挂载点 ${mount}`)
     return found
   }
   if (mount) return mount
@@ -126,18 +126,18 @@ function readStorage(key: string | null): StoredDraft | null {
 
 type HitReport = GuideHitReport | GuideMissReport
 
-/** 注入到 iframe 里那份 TapLu 的最小接口 */
+/** 注入到 iframe 的 TapLu 最小接口 */
 interface PlayerApi {
   createGuide: typeof createGuide
   driverRenderer: typeof driverRenderer
 }
 
 /**
- * 拿到 iframe 里的 TapLu：有就复用，没有就注入。
+ * 获取 iframe 内的 TapLu：已存在则复用，否则注入。
  *
- * 为什么要注入：driver.js 只会在**它自己所在的那个 document** 上画遮罩与气泡，
- * 宿主里创建的实例画不到 iframe 里面去。所以 iframe 预览必须让代码在 iframe 的
- * realm 里跑一遍 —— 这也是「同源 iframe 一等公民」的实际含义。
+ * 注入的原因：driver.js 只在**其自身所在的 document** 内绘制遮罩与气泡，
+ * 宿主中创建的实例无法绘制到 iframe 内。因此 iframe 预览必须在 iframe 的
+ * realm 中执行代码，这也是同源 iframe 获得完整支持的前提。
  */
 async function ensurePlayer(
   frame: HTMLIFrameElement,
@@ -146,13 +146,13 @@ async function ensurePlayer(
 ): Promise<PlayerApi> {
   const win = frame.contentWindow as (Window & { TapLu?: PlayerApi }) | null
   const doc = frame.contentDocument
-  if (!win || !doc) throw new Error('拿不到 iframe 的文档（跨域，或者还没加载完）')
+  if (!win || !doc) throw new Error('无法获取 iframe 文档：跨域或尚未加载完成')
   if (win.TapLu && typeof win.TapLu.createGuide === 'function') return win.TapLu
 
   const src = url ?? guessPlayerUrl()
-  if (!src) throw new Error('没找到 taplu.iife.js 的地址，请给 createBuilder 传 playerUrl')
+  if (!src) throw new Error('未找到 taplu.iife.js 地址，请为 createBuilder 传入 playerUrl')
 
-  // 样式也得注进去：没有 driver 的 css，气泡没有层级，会被遮罩盖住点不到
+  // 样式需一并注入：缺少 driver.css 时气泡层级不足，会被遮罩覆盖
   const cssHref = cssUrl ?? deriveCssUrl(src)
   if (cssHref) {
     const link = doc.createElement('link')
@@ -166,23 +166,23 @@ async function ensurePlayer(
     const el = doc.createElement('script')
     el.src = absolute
     el.onload = () => resolve()
-    el.onerror = () => reject(new Error(`注入失败：${absolute}`))
+    el.onerror = () => reject(new Error(`脚本注入失败：${absolute}`))
     doc.head.append(el)
   })
 
   if (!win.TapLu || typeof win.TapLu.createGuide !== 'function') {
-    throw new Error('注入之后 iframe 里仍然没有 TapLu（可能是 CSP 挡住了外部脚本）')
+    throw new Error('脚本注入后 iframe 内仍无 TapLu，可能被 CSP 阻止')
   }
   return win.TapLu
 }
 
-/** `taplu.iife.js` → `taplu.css`：同一份产物目录里的样式，命名是固定的 */
+/** `taplu.iife.js` → `taplu.css`：同一产物目录内的样式，命名固定 */
 function deriveCssUrl(playerUrl: string): string | null {
   if (/taplu(\.min)?\.iife\.js(\?.*)?$/.test(playerUrl)) return playerUrl.replace(/taplu(\.min)?\.iife\.js(\?.*)?$/, 'taplu.css')
   return null
 }
 
-/** 从宿主页面已有的 `<script>` 里认出播放器地址，省得每个接入方都写一遍 */
+/** 从宿主页面已有的 `<script>` 中识别播放器地址 */
 function guessPlayerUrl(): string | null {
   const tags = document.querySelectorAll<HTMLScriptElement>('script[src]')
   for (const tag of tags) {
@@ -213,7 +213,7 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
     try {
       window.localStorage.setItem(hitsKey, JSON.stringify(hitLog))
     } catch {
-      // 存不下就算了：排行是诊断用的，不该影响写教程
+      // 存储失败可忽略：统计仅用于诊断，不影响流程编辑
     }
   }
 
@@ -225,7 +225,7 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
     try {
       window.localStorage.removeItem(hitsKey)
     } catch {
-      // 同 rememberHit：清不掉不影响使用
+      // 与 rememberHit 相同：清除失败不影响使用
     }
   }
 
@@ -240,7 +240,7 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
       try {
         handler(payload)
       } catch (error) {
-        // 监听器崩了不能把配置台带崩
+        // 监听器抛错不得中断配置台
         console.warn('[TapLu builder] 监听器抛出异常', error)
       }
     }
@@ -251,7 +251,7 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
     try {
       window.localStorage.setItem(storageKey, JSON.stringify({ draft, selected }))
     } catch {
-      // 隐私模式 / 配额满：忽略，草稿只活在当前页面里
+      // 隐私模式或配额已满：忽略，草稿仅保留在当前页面
     }
   }
 
@@ -272,7 +272,7 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
       builder.stop()
     },
     clear() {
-      if (draft.steps.length && !window.confirm('清空当前草稿的所有步骤？')) return
+      if (draft.steps.length && !window.confirm('清空当前草稿的全部步骤？')) return
       draft.steps = []
       selected = 0
       core.notify('已清空')
@@ -299,7 +299,7 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
       persist()
       panel.refresh()
       emit('change', toFlow(draft))
-      core.notify('已删除这一步')
+      core.notify('已删除该步骤')
     },
     setMeta(patch) {
       if (patch.key !== undefined) draft.key = patch.key
@@ -327,7 +327,7 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
       persist()
       panel.refresh()
       emit('change', toFlow(draft))
-      core.notify('已加入一个居中卡片步骤，填好文案即可')
+      core.notify('已添加居中步骤，填写文案后即可预览')
     },
     exportJson() {
       const flow = toFlow(draft)
@@ -337,7 +337,7 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
       try {
         const flow = JSON.parse(text) as GuideFlow
         if (!flow || typeof flow !== 'object' || !Array.isArray(flow.steps)) {
-          return 'JSON 里没有 steps 数组，看起来不是一份 GuideFlow'
+          return 'JSON 中缺少 steps 数组，不是有效的 GuideFlow'
         }
         draft = fromFlow(flow)
         selected = 0
@@ -407,8 +407,8 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
     async pick(replaceIndex?: number): Promise<boolean> {
       const doc = options.frame?.contentDocument ?? document
       const hint = replaceIndex === undefined
-        ? '点击要高亮的元素（Alt 精确选择，Esc 取消）'
-        : `点击新的目标位置，替换第 ${replaceIndex + 1} 步（Esc 取消）`
+        ? '点击要高亮的锚点元素；按住 Alt 精确选择；Esc 取消'
+        : `点击新的锚点位置，替换第 ${replaceIndex + 1} 步；Esc 取消`
       let picked
       try {
         picked = await pickElement({ doc, hint })
@@ -425,7 +425,7 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
       if (replaceIndex !== undefined) {
         updateStep(draft, replaceIndex, { target: picked.target })
         selected = replaceIndex
-        core.notify(`第 ${replaceIndex + 1} 步的目标已更新`)
+        core.notify(`第 ${replaceIndex + 1} 步的锚点已更新`)
         changed()
         emit('pick', { index: replaceIndex, target: picked.target })
         return true
@@ -435,7 +435,7 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
       const step = toStep(picked.element, patch)
       const index = addStep(draft, step)
       selected = index
-      core.notify(`已加入第 ${index + 1} 步，填好文案即可预览`)
+      core.notify(`已添加第 ${index + 1} 步，填写文案后即可预览`)
       changed()
       emit('pick', { index, target: picked.target })
       return true
@@ -443,13 +443,13 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
 
     async preview(): Promise<void> {
       if (draft.steps.length === 0) {
-        core.notify('还没有步骤，先拾取一个元素', 'error')
+        core.notify('暂无步骤，请先拾取锚点', 'error')
         return
       }
       stopPreview()
       const flow = toFlow(draft)
       const memory = createMemoryStore({ flows: [flow] })
-      // 包一层只为记账：命中顺位和落空都落到排行榜里，预览结束后面板就能显示
+      // 包一层用于记录：命中顺位与未命中写入统计，预览结束后可在面板中查看
       const store: GuideStore = {
         loadFlow: (key) => memory.loadFlow(key),
         getProgress: (key) => memory.getProgress(key),
@@ -469,7 +469,7 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
         try {
           player = await ensurePlayer(frame, options.playerUrl, options.playerCssUrl)
         } catch (error) {
-          core.notify(`iframe 预览起不来：${(error as Error).message}`, 'error')
+          core.notify(`iframe 预览启动失败：${(error as Error).message}`, 'error')
           emit('error', error)
           return
         }

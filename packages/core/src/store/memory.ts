@@ -1,18 +1,18 @@
 import type { GuideFlow, GuideHitReport, GuideMissReport, GuideProgress } from '../types'
 
 /**
- * 内存 store —— 零配置试用、单元测试、以及「只想弹一次」的场景。
+ * 内存存储适配器：用于零配置试用、单元测试与单次展示场景。
  *
- * 页面刷新即忘，所以它不适合真正的「首次登录才弹」；
- * 那是 localStore（localStorage）或 store-http（后端）的事。
- * 这个类的存在意义是：让 createGuide() 不传 store 也能跑。
+ * 页面刷新后数据即丢失，因此不适用于「首次登录才展示」的需求，
+ * 该场景应使用 localStore（localStorage）或 httpStore（服务端）。
+ * 本适配器的作用是让 createGuide() 在不传 store 时也能运行。
  */
 export interface MemoryStoreOptions {
   flows?: GuideFlow[]
   progress?: GuideProgress[]
-  /** 收到断链上报时的回调，便于控制台打印 */
+  /** 收到断链上报时的回调，便于在控制台输出 */
   onMiss?: (report: GuideMissReport) => void
-  /** 收到命中上报时的回调，便于统计锚点健康度 */
+  /** 收到命中上报时的回调，用于统计锚点健康度 */
   onHit?: (report: GuideHitReport) => void
 }
 
@@ -27,7 +27,7 @@ export interface MemoryStore {
   reportHit(report: GuideHitReport): void
 }
 
-/** 上报数组的上限，防止长时间挂着的页面把内存吃满 */
+/** 上报数组的上限，避免页面长时间运行时内存持续增长 */
 const MAX_REPORTS = 500
 
 export function createMemoryStore(options: MemoryStoreOptions = {}): MemoryStore {

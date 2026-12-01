@@ -1,13 +1,13 @@
 /**
  * TapLu 数据模型 —— 与 docs/01-契约-数据模型与API.md 第 3 节一一对应。
  *
- * 改这里之前先改契约：契约是给人看的承诺，类型是给编译器看的同一份承诺。
- * 两边不一致时以契约为准，然后回来把类型补齐。
+ * 修改此处前需同步更新契约：契约面向使用者，类型供编译器校验，两者描述同一份约定。
+ * 两者不一致时以契约为准，随后补齐类型。
  */
 
-/* ── 目标元素 ───────────────────────────────────────────── */
+/* ── 锚点元素 ───────────────────────────────────────────── */
 
-/** 候选选择器的类型。优先级由 `weight` 决定，而不是数组顺序。 */
+/** 候选选择器的类型。命中顺位由 `weight` 决定，与数组顺序无关。 */
 export type SelectorKind = 'attr' | 'id' | 'name' | 'text' | 'path' | 'css'
 
 export interface GuideSelector {
@@ -21,9 +21,9 @@ export interface GuideSelector {
    * - css:  任意 CSS 选择器
    */
   expr: string
-  /** 在该选择器内部继续查找（可选），用于缩小范围 */
+  /** 在该选择器内部继续查找，可选，用于缩小范围 */
   scope?: string
-  /** 越大越优先；缺省 50。同一元素上多个候选按此降序尝试 */
+  /** 数值越大顺位越前；缺省 50。同一锚点上的多个候选按此降序尝试 */
   weight?: number
 }
 
@@ -33,12 +33,12 @@ export interface GuideExpect {
 }
 
 export interface GuideTarget {
-  /** 候选链：一条断了还有下一条，这是自愈的全部秘密 */
+  /** 候选选择器列表：按命中顺位依次尝试，首选未命中时由后续候选接替 */
   candidates: GuideSelector[]
   expect?: GuideExpect
-  /** 期望命中的元素数量范围，用于发现「一个选择器突然匹配到 8 个按钮」 */
+  /** 期望命中的元素数量范围，用于发现选择器匹配数量异常 */
   match?: { min?: number; max?: number }
-  /** 采集时的元素快照（调试用，不参与匹配） */
+  /** 采集时的元素快照，仅用于调试，不参与匹配 */
   snapshot?: string
 }
 
@@ -59,7 +59,7 @@ export interface GuideContent {
 }
 
 export interface GuideHighlight {
-  /** 是否遮住元素以外的区域 */
+  /** 是否遮住锚点以外的区域 */
   mask?: boolean
   padding?: number
   radius?: number
@@ -74,9 +74,9 @@ export type ActionEvent = 'click' | 'input' | 'change' | 'navigate'
 
 export interface GuideAction {
   event: ActionEvent
-  /** `@self` 表示目标元素本身；缺省也是目标元素 */
+  /** `@self` 表示锚点元素本身；缺省同样是锚点元素 */
   target?: string
-  /** 等多久没等到就按 onTimeout 处理，缺省 20000 */
+  /** 等待时长，超时后按 onTimeout 处理，缺省 20000 */
   timeoutMs?: number
   onTimeout?: 'skip' | 'abort' | 'hint'
 }
@@ -90,7 +90,7 @@ export interface GuideAdvance {
 export interface GuideAllow {
   skip?: boolean
   previous?: boolean
-  /** 点元素以外的区域：ignore 无反应 / skip 跳过本步 / block 完全锁住 */
+  /** 元素以外区域的行为：ignore 不响应 / skip 跳过该步骤 / block 阻断推进 */
   clickOutside?: 'ignore' | 'skip' | 'block'
   close?: boolean
   keyboard?: boolean
@@ -112,7 +112,7 @@ export interface GuideStep {
   advance?: GuideAdvance
   allow?: GuideAllow
   route?: GuideRouteMatch
-  /** 目标找不到时怎么办，缺省 skip */
+  /** 锚点未命中时的处理方式，缺省 skip */
   onMiss?: MissPolicy
   meta?: Record<string, unknown>
 }
@@ -186,10 +186,10 @@ export interface GuideMissReport {
 }
 
 /**
- * 命中上报：这一步最终是「第几顺位」命中的。
+ * 命中上报：该步骤最终以第几顺位命中。
  *
- * 0 = 首选候选命中（锚点健康），>0 = 靠后面的候选兜住了（说明首选已经失效），
- * -1 不会出现在这里（全落空走 `reportMiss`）。配置台用它排「哪些步骤的锚点正在烂」。
+ * 0 表示首选候选命中，大于 0 表示由后续候选命中（首选已失效）；
+ * -1 不会出现在此处，全部候选未命中时走 `reportMiss`。配置台据此确定需关注的步骤。
  */
 export interface GuideHitReport {
   flowKey: string
@@ -197,7 +197,7 @@ export interface GuideHitReport {
   stepId: string
   route: string
   hitLevel: number
-  /** 这一步一共配了几条候选，便于判断「降级到最后一跳」有多危险 */
+  /** 该步骤配置的候选数量，用于判断命中顺位下降的影响范围 */
   candidateCount: number
   at: number
 }
@@ -219,12 +219,12 @@ export interface GuideRouter {
   onChange(handler: (route: string) => void): () => void
 }
 
-/** 跨页续播的便签：这条做完了，下一页接着放哪条 */
+/** 跨页续播记录：当前流程结束后接着播放的流程 */
 export interface PendingContinuation {
   flowKey: string
-  /** 缺省表示「哪一页都行」；`/p/*` 表示前缀匹配 */
+  /** 缺省表示任意页面均可续播；`/p/*` 表示前缀匹配 */
   route?: string
-  /** 需要带过去的东西（`link.carryState` 为真时就是上一条 flow 的 meta） */
+  /** 需要传递的数据；`link.carryState` 为真时为上一条流程的 meta */
   carry?: unknown
   at: number
 }
@@ -240,9 +240,9 @@ export interface ContinuationStore {
 export interface ResolvedStep {
   step: GuideStep
   element: Element | null
-  /** 命中的是第几个候选（0 表示第一顺位命中，越大说明越靠兜底） */
+  /** 命中的候选下标：0 表示首选候选命中，数值越大表示命中顺位越靠后 */
   hitLevel: number
-  /** -1 表示全部落空 */
+  /** -1 表示全部候选未命中 */
   triedSelectors: string[]
 }
 
@@ -263,7 +263,7 @@ export interface GuideRenderer {
   show(resolved: ResolvedStep, ctx: ShowContext): void
   hide(): void
   destroy(): void
-  /** 可选的轻提示（例如「必须先点一下高亮按钮」） */
+  /** 可选的轻提示，例如「请先点击高亮的锚点区域」 */
   nudge?(message: string): void
   /** 可选的重排（宿主布局变化后重新定位气泡） */
   refresh?(): void
@@ -274,21 +274,21 @@ export interface GuideInstanceOptions {
   renderer?: GuideRenderer
   router?: GuideRouter
   theme?: GuideTheme
-  /** 允许 content.blocks 里的 html 块，缺省 false */
+  /** 是否允许 content.blocks 中的 html 块，缺省 false */
   allowHtml?: boolean
-  /** 打开后往 console 打解析过程 */
+  /** 打开后在 console 输出解析过程 */
   debug?: boolean
-  /** 目标全部落空时是否继续往下走，缺省 true（配合每个 step 的 onMiss） */
+  /** 锚点全部未命中时是否继续执行后续步骤，缺省 true，与每个步骤的 onMiss 配合使用 */
   continueOnMiss?: boolean
-  /** 等目标元素出现的最长时间，缺省 3000ms */
+  /** 等待锚点元素出现的最长时间，缺省 3000ms */
   waitForElementMs?: number
-  /** 目标查找的根节点，缺省 document */
+  /** 锚点查找的根节点，缺省 document */
   root?: ParentNode
-  /** 跨页续播便签的存放处，缺省 sessionStorage（30 分钟窗口） */
+  /** 跨页续播记录的存放处，缺省 sessionStorage，窗口 30 分钟 */
   continuation?: ContinuationStore
   /** 续播窗口毫秒数，缺省 30 分钟；填 0 表示不过期 */
   continueWindowMs?: number
-  /** 路由变化时自动续上匹配的便签，缺省 true */
+  /** 路由变化时自动续播匹配的记录，缺省 true */
   autoResume?: boolean
   onMiss?: (report: GuideMissReport) => void
   onError?: (error: Error) => void

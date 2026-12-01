@@ -19,50 +19,50 @@ import type {
 } from './types'
 
 /**
- * 状态机 —— 谁在第几步、什么时候能往前走、目标没了怎么办、进度怎么存。
+ * 状态机：当前流程、当前步骤、推进条件、锚点缺失时的处理与进度写入。
  *
- * 刻意不碰 DOM 细节：查元素交给 resolver，画东西交给 renderer。
- * 于是「换渲染库」和「换页面解析策略」都不用动这个文件。
+ * 本模块不处理 DOM 细节：元素查找交给 resolver，界面绘制交给 renderer。
+ * 因此更换渲染实现或页面解析策略无需改动本文件。
  */
 
 const DEFAULT_WAIT_MS = 3000
 
 export interface GuideInstance {
   /**
-   * 开始一条引导。
-   * 不传 key：先看有没有跨页续播的便签（匹配当前路由就接着放），再退回上一次的 flow。
+   * 开始一条引导流程。
+   * 不传 key 时先读取跨页续播便签，路由匹配则继续；否则回退到上一次的流程。
    */
   start(flowKey?: string): Promise<boolean>
   /**
-   * 只在「这台设备还没看过」时启动。
-   * 用 localStore 这类持久化 store 时，它就是「首次进来才教一遍」的唯一入口；
-   * 已经看过（done / skipped）就返回 false，一个像素都不画。
+   * 仅当本设备尚未看过该流程时启动。
+   * 配合 localStore 等持久化存储适配器时，这是「首次进入才展示一次」的唯一入口；
+   * 已看过（done / skipped）则返回 false，不绘制任何内容。
    */
   startOnce(flowKey?: string): Promise<boolean>
-  /** 只做续播：有便签且路由匹配才启动，否则返回 false 且什么都不画 */
+  /** 仅执行续播：存在便签且路由匹配才启动，否则返回 false 且不绘制内容 */
   resume(): Promise<boolean>
-  /** 看一眼便签（不消费），调试与「继续上次引导」按钮用 */
+  /** 读取续播便签，不消费。用于调试与「继续上次引导」按钮 */
   pending(): PendingContinuation | null
   startFlow(flow: GuideFlow): Promise<boolean>
   next(): void
   prev(): void
-  /** 跳过本步，继续下一步 */
+  /** 跳过当前步骤，继续下一步 */
   skipStep(): void
-  /** 结束整条引导（记为 skipped） */
+  /** 结束整条引导流程，进度记为 skipped */
   skip(): void
   stop(): void
   destroy(): void
   state(): GuideState
   getProgress(): GuideProgress | null
   resetProgress(flowKey?: string): void
-  /** 订阅全部事件（收到完整 GuideEvent，含 type 字段） */
+  /** 订阅全部事件，回调收到完整 GuideEvent（含 type 字段） */
   on(handler: GuideEventHandler): () => void
-  /** 只订阅某一种事件（回调实参按契约 5.3，一步到位不用自己 if 判断） */
+  /** 只订阅某一种事件，回调实参按契约 5.3 展开，无需自行判断 type */
   on<K extends keyof GuideEventPayloads>(
     type: K,
     handler: (...args: GuideEventPayloads[K]) => void,
   ): () => void
-  /** 取消某种事件的某个监听 */
+  /** 移除某种事件的一个监听 */
   off<K extends keyof GuideEventPayloads>(
     type: K,
     handler: (...args: GuideEventPayloads[K]) => void,
@@ -71,7 +71,7 @@ export interface GuideInstance {
 
 /**
  * `on(type, handler)` 的实参表。
- * 用元组而不是联合类型，是为了让每个事件拿到自己那份参数，不多不少。
+ * 使用元组而非联合类型，使每个事件只接收自身的参数。
  */
 export interface GuideEventPayloads {
   change: [GuideState]
@@ -114,7 +114,7 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
       try {
         handler(event)
       } catch (error) {
-        // 宿主监听器炸了不能把引导带崩
+        // 宿主监听器抛错不得中断引导
         console.error('[TapLu] 监听器执行出错', error)
       }
     }
@@ -249,7 +249,7 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
     } catch (error) {
       fail(error)
     }
-    log(`目标未命中：${resolved.step.id}（${reason}）`)
+    log(`锚点未命中：${resolved.step.id}（${reason}）`)
   }
 
   function reportHit(resolved: ResolvedStep): void {
@@ -284,10 +284,10 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
   }
 
   /**
-   * 一条 flow 走完了，看看 `next` 说接下来去哪。
+   * 流程结束后按 `next` 决定后续去向。
    *
-   * - 没写 route，或者 route 就是当前页 → 本页立刻接着放
-   * - 写了别的 route → 留一张便签，等到了那一页再续（30 分钟作废）
+   * - 未写 route，或 route 指向当前页：本页立即继续下一流程
+   * - 写了其他 route：写入续播便签，到达该页后续播（30 分钟内有效）
    */
   function handoff(finished: GuideFlow): void {
     const links = finished.next ?? []
@@ -295,7 +295,7 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
     if (!link) return
     const route = currentRoute()
     if (!link.route || routeMatches(link.route, route)) {
-      log(`本页接着放 ${link.flowKey}`)
+      log(`本页继续 ${link.flowKey}`)
       void loadAndBegin(link.flowKey)
       return
     }
@@ -305,15 +305,15 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
       carry: link.carryState === true ? finished.meta : undefined,
       at: Date.now(),
     })
-    log(`留了续播便签：${link.flowKey}（等到 ${link.route} 再放）`)
+    log(`已写入续播便签：${link.flowKey}（等待路由 ${link.route}）`)
   }
 
   /**
-   * 这台设备是不是已经看过这条引导。
+   * 判断本设备是否已看过该引导流程。
    *
-   * 只有 done / skipped 算「看过」：中途关掉页面（started）下次还该接着教；
-   * 用户自己点跳过（skipped）就不再打扰他——那是明确的「我知道了」。
-   * flow.start.once === false 表示作者要求每次都放，这里直接返回 false。
+   * 仅 done / skipped 视为已看过：中途关闭页面（started）下次仍需继续；
+   * 用户主动跳过（skipped）视为明确结束，此后不再展示。
+   * flow.start.once === false 表示作者要求每次展示，此处直接返回 false。
    */
   async function hasSeen(key: string): Promise<boolean> {
     try {
@@ -322,7 +322,7 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
       const progress = await store.getProgress(key)
       return progress?.status === 'done' || progress?.status === 'skipped'
     } catch (error) {
-      // 进度读失败不该拦住引导本身：当作没看过，继续放
+      // 进度读取失败不应阻止引导：视为未看过并继续
       fail(error)
       return false
     }
@@ -332,7 +332,7 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
     try {
       const loaded = await store.loadFlow(key)
       if (!loaded) {
-        fail(new Error(`没有找到引导 ${key}`))
+        fail(new Error(`未找到引导流程 ${key}`))
         return false
       }
       return begin(loaded)
@@ -342,7 +342,7 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
     }
   }
 
-  /** 需要用户真操作才放行的步骤：监听事件 + 超时兜底 */
+  /** 需要用户实际操作的步骤：监听事件，并在超时后按策略处理 */
   function armAction(step: GuideStep, resolved: ResolvedStep): void {
     const advance = step.advance
     if (!advance || advance.mode !== 'action' || !advance.action) return
@@ -388,7 +388,7 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
         const policy = action.onTimeout ?? 'skip'
         if (policy === 'hint' && !hinted) {
           hinted = true
-          renderer?.nudge?.('请先点一下高亮的区域，再继续')
+          renderer?.nudge?.('请先点击高亮的锚点区域')
           armTimeout()
           return
         }
@@ -435,10 +435,10 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
           else show(nextIndex)
           return
         }
-        // center：目标没了也把话说完，居中显示
+        // center：锚点缺失时仍展示文案，居中显示
       }
 
-      // 命中顺位要记账：首选失效却靠兜底撑住时，页面完全看不出来，只有数据知道
+      // 记录命中顺位：首选候选失效、改由后续候选命中时，页面表现无差异，仅上报数据可见
       if (value.element && value.hitLevel >= 0) reportHit(value)
 
       saveProgress('started')
@@ -462,7 +462,7 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
       armAction(step, value)
     }
 
-    // 没有 target 的步骤就是一张纯说明卡（居中显示），不需要等元素
+    // 没有锚点的步骤为纯说明卡（居中显示），无需等待元素
     if (!step.target) {
       render({ step, element: null, hitLevel: -2, triedSelectors: [] })
       return
@@ -471,7 +471,7 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
     const waitMs = options.waitForElementMs ?? DEFAULT_WAIT_MS
     void waitForTarget(step.target, { root: options.root, timeoutMs: waitMs, onDebug: log }).then(
       (value) => {
-        // 等待期间用户可能已经点了跳过/关闭，别拿旧结果去画界面
+        // 等待期间用户可能已跳过或关闭，避免用旧结果渲染界面
         if (!active || flow?.steps[index] !== step) return
         render({
           step,
@@ -510,7 +510,7 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
 
   function begin(loaded: GuideFlow): boolean {
     if (!loaded.steps || loaded.steps.length === 0) {
-      fail(new Error(`引导 ${loaded.key} 没有任何步骤`))
+      fail(new Error(`引导流程 ${loaded.key} 没有步骤`))
       return false
     }
     flow = loaded
@@ -527,7 +527,7 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
     if (!pending) return false
     if (!routeMatches(pending.route, currentRoute())) return false
     continuation.clear()
-    log(`续上 ${pending.flowKey}（便签来自 ${pending.route ?? '任意页'}）`)
+    log(`续播 ${pending.flowKey}（便签来源路由 ${pending.route ?? '任意页'}）`)
     return loadAndBegin(pending.flowKey)
   }
 
@@ -537,7 +537,7 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
       if (active) return
       const pending = continuation.read()
       if (!pending || !routeMatches(pending.route, route)) return
-      log(`路由切到 ${route}，自动续上 ${pending.flowKey}`)
+      log(`路由切换至 ${route}，自动续播 ${pending.flowKey}`)
       continuation.clear()
       void loadAndBegin(pending.flowKey)
     })
@@ -548,7 +548,7 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
       const key = flowKey ?? flow?.key
       if (!key) {
         if (await resume()) return true
-        fail(new Error('start() 需要一个 flowKey（想接着上次，用 resume()）'))
+        fail(new Error('start() 需要 flowKey 参数；续播请调用 resume()'))
         return false
       }
       return loadAndBegin(key)
@@ -557,11 +557,11 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
     async startOnce(flowKey?: string): Promise<boolean> {
       const key = flowKey ?? flow?.key
       if (!key) {
-        fail(new Error('startOnce() 需要一个 flowKey'))
+        fail(new Error('startOnce() 需要 flowKey 参数'))
         return false
       }
       if (await hasSeen(key)) {
-        log(`跳过 ${key}：这台设备已经看过（想重看，先 resetProgress('${key}')）`)
+        log(`跳过 ${key}：本设备已看过（如需重看，先调用 resetProgress('${key}')）`)
         return false
       }
       return loadAndBegin(key)

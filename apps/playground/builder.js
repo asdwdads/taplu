@@ -1,4 +1,4 @@
-/* 配置台验收页：把「点元素 -> 填文案 -> 预览 -> 导出」整条链路跑一遍 */
+/* 配置台验收页：完整演练「点元素 → 填写文案 → 预览 → 导出」流程 */
 (function () {
   'use strict'
 
@@ -17,7 +17,7 @@
 
   builder.on('pick', function (payload) {
     var step = payload && payload.target && payload.target.candidates[0]
-    log('拾取到第 ' + ((payload && payload.index) + 1) + ' 步目标：' + (step ? step.kind + ':' + step.expr : '居中卡片'))
+    log('已拾取第 ' + ((payload && payload.index) + 1) + ' 步目标：' + (step ? step.kind + ':' + step.expr : '居中显示'))
   })
 
   builder.on('preview', function (flow) {
@@ -29,16 +29,16 @@
     if (tip) tip.textContent = '草稿：' + flow.steps.length + ' 步 · key=' + flow.key
   })
 
-  // 页面上的两个按钮只是靶子，点它们不换页
+  // 页面按钮仅用于演示，点击后不会跳转
   document.getElementById('wz-drop').addEventListener('click', function () {
-    log('（页面事件）点了上传区')
+    log('（页面事件）点击上传区')
   })
   document.getElementById('wz-next').addEventListener('click', function () {
-    log('（页面事件）点了「下一步：设置查询」')
+    log('（页面事件）点击「下一步：设置查询」')
   })
   document.getElementById('wz-save').addEventListener('click', function () {
-    log('（页面事件）点了「保存为草稿」')
+    log('（页面事件）点击「保存为草稿」')
   })
 
-  log('配置台已就绪，右侧面板可以直接用')
+  log('配置台已就绪，右侧面板可直接使用')
 })()

@@ -1,8 +1,8 @@
 /**
  * 演示页的引导启动器。
  *
- * 刻意写得很薄：它不定义任何引导逻辑，只做三件事——
- * 读一份 JSON、创建 player、按需要自动播。真实的接入也是这么几行。
+ * 本文件只负责启动，不包含任何引导逻辑：读取一份 JSON、
+ * 创建播放器实例、按配置自动播放。真实项目的接入代码与此类似。
  */
 (function () {
   var conf = window.TAPLU_DEMO || {}
@@ -15,7 +15,7 @@
   var dot = document.createElement('span')
   dot.className = 'dot'
   fab.appendChild(dot)
-  fab.appendChild(document.createTextNode(flowKey && flowKey.indexOf('2') > -1 ? '重放这一页' : '重放引导'))
+  fab.appendChild(document.createTextNode(flowKey && flowKey.indexOf('2') > -1 ? '重放本页' : '重放引导'))
   document.body.appendChild(fab)
 
   var guide = null
@@ -28,7 +28,7 @@
         return true
       }
     } catch {
-      // 无痕模式下 sessionStorage 可能不可写：那就当成「不自动播」
+      // 无痕模式下 sessionStorage 可能不可写，此时按不自动播放处理
     }
     return false
   }
@@ -51,7 +51,7 @@
           document.body.setAttribute('data-guide-state', result.reason)
         })
 
-        // 先看有没有上一页留下的便签：有就接着放，没有就看要不要自动播
+        // 先读取上一页留下的续播记录：存在则继续播放，否则按配置决定是否自动播放
         return guide.resume().then(function (resumed) {
           if (resumed) {
             document.body.setAttribute('data-guide-state', 'resumed')
@@ -65,7 +65,7 @@
         })
       })
       .catch(function (error) {
-        console.warn('[demo] 引导没起来：', error)
+        console.warn('[demo] 引导启动失败：', error)
       })
   }
 

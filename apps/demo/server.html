@@ -34,8 +34,8 @@
 <div class="wrap">
   <h1>服务端记录</h1>
   <p class="lede">
-    这一页用 <code>createHttpStore()</code>，进度与上报都发给 <code>/api/guides</code>。
-    换浏览器、换设备、清掉本地存储都不会丢——记录在服务端，按请求头 <code>x-taplu-user</code> 分开。
+    本页使用 <code>createHttpStore()</code>，进度与上报都发送到 <code>/api/guides</code>。
+    记录保存在服务端，按请求头 <code>x-taplu-user</code> 区分用户；更换浏览器、更换设备或清除本地存储都不会丢失。
   </p>
 
   <div class="card">
@@ -46,10 +46,10 @@
     </table>
     <div class="row" style="margin-top:14px">
       <button class="primary" id="btn-start">开始引导</button>
-      <button id="btn-reset">清掉服务端记录</button>
+      <button id="btn-reset">清空服务端记录</button>
       <button id="btn-refresh">刷新记录</button>
     </div>
-    <p class="note">「清掉服务端记录」调用 <code>DELETE /api/guides/progress/&lt;key&gt;</code>，之后刷新页面会重新教一遍。</p>
+    <p class="note">「清空服务端记录」调用 <code>DELETE /api/guides/progress/&lt;key&gt;</code>；之后刷新页面，引导会重新播放一次。</p>
   </div>
 
   <div class="card">
@@ -57,7 +57,7 @@
     <div class="mock">
       <div class="drop" id="upload" data-guide="upload">
         <b>点击选择文件，或把表格拖到这里</b>
-        <span>支持 xls / xlsx / csv，第一行当表头</span>
+        <span>支持 xls / xlsx / csv，第一行作为表头</span>
       </div>
       <div class="row">
         <button class="primary" id="publish" data-guide="publish">发布查询</button>

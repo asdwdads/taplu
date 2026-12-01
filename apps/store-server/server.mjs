@@ -1,12 +1,12 @@
 /**
- * TapLu 参考后端 —— 只用 Node 内置模块，零依赖。
+ * TapLu 参考后端：仅使用 Node 内置模块，无第三方依赖。
  *
- * 它做两件事：
- *   1. 按契约第 4 节提供 createHttpStore() 需要的六个端点（flow 配置 + 进度 + 上报）；
- *   2. 顺便把仓库当静态目录发出来，于是演示页与接口同源，不用配 CORS、不用起第二个进程。
+ * 本文件提供两项功能：
+ *   1. 按契约第 4 节实现 createHttpStore() 所需的六个端点（flow 配置、进度与上报）；
+ *   2. 同时将仓库作为静态目录发布，使演示页与接口同源，无需配置 CORS，也无需启动第二个进程。
  *
- * 生产环境别直接用它：进度按「请求头 x-taplu-user 或 ?user=」隔离，没有鉴权。
- * 它的用途是让人看清楚「后端该长什么样」，换成自己的框架只要实现同一组端点。
+ * 该实现不适用于生产环境：进度仅按「请求头 x-taplu-user 或 ?user=」隔离，没有鉴权。
+ * 其用途是说明后端应实现的接口形态；替换为其他框架时，只需实现同一组端点。
  *
  *   node apps/store-server/server.mjs        # 缺省 4180
  *   PORT=4300 node apps/store-server/server.mjs
@@ -38,10 +38,10 @@ const MIME = {
   '.woff2': 'font/woff2',
 }
 
-/** flow 配置：启动时读进内存；改文件就重启（参考实现不必做热加载） */
+/** flow 配置：启动时读入内存；修改文件后需重启（参考实现不实现热加载） */
 const flows = new Map()
 
-/** 进度与上报：按用户分开存，落盘成一个 JSON，重启不丢 */
+/** 进度与上报：按用户分别存储，持久化为一个 JSON 文件，重启后不丢失 */
 let db = { progress: {}, misses: [], hits: [] }
 const MAX_REPORTS = 500
 
@@ -73,7 +73,7 @@ async function loadDb() {
       hits: Array.isArray(parsed.hits) ? parsed.hits : [],
     }
   } catch {
-    // 第一次跑没有这个文件，正常
+    // 首次运行时尚无此文件，属正常情况
   }
 }
 
@@ -85,7 +85,7 @@ function persist() {
       await mkdir(DATA_DIR, { recursive: true })
       await writeFile(DATA_FILE, JSON.stringify(db, null, 2), 'utf8')
     } catch (error) {
-      console.warn(`[taplu-api] 落盘失败：${error.message}`)
+      console.warn(`[taplu-api] 写入磁盘失败：${error.message}`)
     } finally {
       writing = null
     }
@@ -93,7 +93,7 @@ function persist() {
   return writing
 }
 
-/** 谁在看：真实项目换成会话里的 userId；这里只认请求头或查询串 */
+/** 请求方身份：真实项目应替换为会话中的 userId；此处仅读取请求头或查询串 */
 function userOf(req, url) {
   const header = req.headers['x-taplu-user']
   const fromQuery = url.searchParams.get('user')
@@ -105,7 +105,7 @@ function json(res, status, body) {
   res.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
-    // 允许跨域：参考后端常被本地页面直接调用，少一个配置障碍
+    // 允许跨域：本地页面会直接调用参考后端，减少一项配置工作
     'access-control-allow-origin': '*',
   })
   res.end(payload)
@@ -145,14 +145,14 @@ async function handleApi(req, res, url) {
     return
   }
 
-  // GET /flows  →  { flows: [...] }（?page= 只做过滤演示，参考实现返回全部）
+  // GET /flows  →  { flows: [...] }（?page= 仅作过滤演示，参考实现返回全部）
   if (req.method === 'GET' && parts[0] === 'flows' && parts.length === 1) {
     const page = url.searchParams.get('page')
     const list = [...flows.values()].filter((flow) => !page || !flow.meta?.page || flow.meta.page === page)
     return json(res, 200, { flows: list })
   }
 
-  // GET /flows/{key}  →  GuideFlow | null（没有就回 200 null：契约允许，浏览器控制台也干净）
+  // GET /flows/{key}  →  GuideFlow | null（不存在时返回 200 与 null：契约允许，同时保持浏览器控制台简洁）
   if (req.method === 'GET' && parts[0] === 'flows' && parts.length === 2) {
     return json(res, 200, flows.get(decodeURIComponent(parts[1])) ?? null)
   }
@@ -188,7 +188,7 @@ async function handleApi(req, res, url) {
     return
   }
 
-  // DELETE /progress/{key}  →  204（演示页的「清记录」用它）
+  // DELETE /progress/{key}  →  204（演示页的「清空服务端记录」调用此端点）
   if (req.method === 'DELETE' && parts[0] === 'progress' && parts.length === 2) {
     delete db.progress[`${user}|${decodeURIComponent(parts[1])}`]
     await persist()
@@ -197,7 +197,7 @@ async function handleApi(req, res, url) {
     return
   }
 
-  // GET /_debug  →  这个用户当前的全部记录（演示页直接渲染它）
+  // GET /_debug  →  当前用户的全部记录（演示页直接渲染）
   if (req.method === 'GET' && parts[0] === '_debug') {
     const progress = Object.entries(db.progress)
       .filter(([key]) => key.startsWith(`${user}|`))

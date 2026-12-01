@@ -1,4 +1,4 @@
-/* 验收台脚本：只用 window.TapLu，不 import 任何东西。 */
+/* 验收台脚本：仅使用 window.TapLu 全局对象，不导入其他模块。 */
 ;(function () {
   'use strict'
 
@@ -19,7 +19,7 @@
     logEl.scrollTop = logEl.scrollHeight
   }
 
-  /* 一张示意图，证明 content.blocks 能放图片（data URI，不联网） */
+  /* 用于验证 content.blocks 支持图片的示例图（data URI，不访问网络） */
   var sampleImage =
     'data:image/svg+xml;utf8,' +
     encodeURIComponent(
@@ -36,18 +36,18 @@
     schemaVersion: 1,
     key: 'demo-publish-a',
     version: 1,
-    name: '发布一条查分查询（第 1 页：上传）',
+    name: '发布查分查询（第 1 页：上传名单）',
     theme: { primary: '#2563eb' },
     meta: { activityId: 'demo-2026-11' },
-    /* 这一条走完，下一页接着放 demo-publish-b —— 这就是跨页续播的写法 */
+    /* 本流程走完后，下一页继续播放 demo-publish-b：跨页续播的写法 */
     next: [{ flowKey: 'demo-publish-b', route: '/apps/playground/page-b.html', carryState: true }],
     steps: [
       {
         id: 'welcome',
         placement: 'center',
         content: {
-          title: '先认识这条线',
-          body: '这条引导会带你走一遍「发布一条查询」，分两页：这页上传名单，下一页设置和发布。点遮罩可以跳过当前这步，右上角的关闭随时能结束。',
+          title: '引导概览',
+          body: '本引导演示「发布一条查询」的完整流程，分为两页：本页上传名单，下一页设置并发布。点击遮罩可跳过当前步骤，右上角关闭按钮可随时结束引导。',
         },
         allow: { previous: false, close: true, clickOutside: 'skip' },
       },
@@ -65,11 +65,11 @@
         },
         placement: 'right',
         content: {
-          title: '第一步：把名单传上来',
-          body: '第一行必须是表头，TapLu 会拿表头当查询条件。拖拽或点击都行。',
+          title: '第一步：上传名单',
+          body: '第一行必须为表头，TapLu 使用表头作为查询条件。可选择文件或直接拖拽上传。',
           blocks: [
             { type: 'image', src: sampleImage, alt: '表头示意' },
-            { type: 'text', text: '最多 2 万行，超过就先拆成两个活动。' },
+            { type: 'text', text: '单个文件最多 2 万行，超出时请拆分为两个活动。' },
           ],
         },
         advance: { mode: 'click' },
@@ -87,8 +87,8 @@
         },
         placement: 'top',
         content: {
-          title: '这一步得你自己点',
-          body: '这个按钮不点，引导不会往前走（8 秒后提醒你一次，再等 8 秒才允许跳过）。点了之后它会跳到第 2 页，引导在那里自动接上。',
+          title: '点击该按钮继续',
+          body: '未点击该按钮时引导不会前进（8 秒后提示一次，再等待 8 秒方可跳过）。点击后会跳转到第 2 页，引导将在该页自动接续。',
         },
         advance: {
           mode: 'action',
@@ -108,7 +108,7 @@
     renderer: TapLu.driverRenderer({ allowHtml: true }),
     debug: true,
     onMiss: function (report) {
-      log('miss', '第 ' + report.stepId + ' 步全部候选落空，尝试过：' + report.triedSelectors.join(' / '))
+      log('miss', '第 ' + report.stepId + ' 步候选全部未命中（断链），已尝试：' + report.triedSelectors.join(' / '))
     },
     onError: function (error) {
       log('error', error.message)
@@ -121,11 +121,11 @@
       tagState.textContent = '第 ' + (event.state.stepIndex + 1) + ' / ' + event.state.total + ' 步'
       metaTarget.textContent = resolved.element
         ? resolved.element.tagName.toLowerCase() + (resolved.element.id ? '#' + resolved.element.id : '')
-        : '（无目标 / 居中卡片）'
+        : '（无锚点 / 居中显示）'
       metaHit.textContent =
         resolved.hitLevel < 0
-          ? '全部落空'
-          : '第 ' + (resolved.hitLevel + 1) + ' 顺位命中' + (resolved.hitLevel === 0 ? '（页面健康）' : '（在靠兜底）')
+          ? '断链（全部未命中）'
+          : '第 ' + (resolved.hitLevel + 1) + ' 顺位命中' + (resolved.hitLevel === 0 ? '（首选命中）' : '（依靠后备候选）')
       metaTried.textContent = resolved.triedSelectors.length ? resolved.triedSelectors.join(' → ') : '—'
       log('step', '第 ' + (event.state.stepIndex + 1) + ' 步：' + resolved.step.id + '，命中顺位 ' + (resolved.hitLevel + 1))
       return
@@ -136,7 +136,7 @@
       log('end', '结束原因：' + event.reason)
       var pending = guide.pending()
       if (pending) {
-        log('info', '留了续播便签：' + pending.flowKey + ' → 等到 ' + pending.route + ' 再放（带过去 ' + JSON.stringify(pending.carry ?? null) + '）')
+        log('info', '已保存续播记录：' + pending.flowKey + ' → 到达 ' + pending.route + ' 后播放（携带状态 ' + JSON.stringify(pending.carry ?? null) + '）')
       }
       return
     }
@@ -155,18 +155,18 @@
   document.getElementById('btn-reset').addEventListener('click', function () {
     guide.resetProgress('demo-publish-a')
     tagState.textContent = '未开始'
-    log('info', '进度已重置，下次可当作首次进入')
+    log('info', '进度已重置，下次进入将按首次访问处理')
   })
 
-  /* 这个按钮既是被引导的目标，也真的会跳走——跳到第 2 页，引导在那里接上 */
+  /* 该按钮既是引导锚点，也会真实跳转：跳转到第 2 页后由该页接续引导 */
   document.getElementById('wz-next').addEventListener('click', function () {
-    log('info', '0.15 秒后跳到第 2 页（设置与发布）')
+    log('info', '0.15 秒后跳转到第 2 页（设置与发布）')
     setTimeout(function () {
       window.location.href = './page-b.html'
     }, 150)
   })
 
-  /* 模拟一次「页面改版」：把语义属性摘掉，看候选链怎么降级 */
+  /* 模拟页面改版：移除语义属性，观察候选选择器的降级行为 */
   document.getElementById('chk-break').addEventListener('change', function (event) {
     var broken = event.target.checked
     var nodes = document.querySelectorAll('[data-guide]')
@@ -182,7 +182,7 @@
     log('info', broken ? '已删除所有 data-guide（模拟改版）' : '已还原 data-guide')
   })
 
-  /* ── 拾取器：点元素 → 候选链 → 可运行的 flow ─────────────── */
+  /* ── 拾取器：点击元素 → 候选选择器 → 可运行的 flow ─────────── */
   var PICK_COUNT = 3
   var pickState = document.getElementById('pick-state')
   var pickList = document.getElementById('pick-list')
@@ -228,8 +228,8 @@
       var resolved = TapLu.resolveTarget(entry.step.target)
       check.textContent =
         resolved.element === entry.element
-          ? '回验：第 ' + (resolved.hitLevel + 1) + ' 顺位命中'
-          : '回验失败'
+          ? '校验通过：第 ' + (resolved.hitLevel + 1) + ' 顺位命中'
+          : '校验失败'
       li.appendChild(check)
 
       pickList.appendChild(li)
@@ -248,27 +248,27 @@
             }),
           }
 
-    pickJson.textContent = pickedFlow ? JSON.stringify(pickedFlow, null, 2) : '（还没有拾取结果）'
+    pickJson.textContent = pickedFlow ? JSON.stringify(pickedFlow, null, 2) : '（暂无拾取结果）'
     btnPickRun.disabled = picked.length === 0
     pickState.textContent = picked.length === 0 ? '未开始' : '已拾取 ' + picked.length + ' 个'
   }
 
   function pickOnce(index) {
     return TapLu.pickElement({
-      hint: '点第 ' + (index + 1) + ' 个要讲解的元素（Esc 结束）',
+      hint: '请点击第 ' + (index + 1) + ' 个需要讲解的元素（按 Esc 结束）',
     }).then(function (result) {
       if (!result) return false
       var step = TapLu.toStep(result.element, {
         id: 'picked-' + (index + 1),
         content: {
           title: '第 ' + (index + 1) + ' 步：' + describeEl(result.element),
-          body: '这条目标由拾取器采集，候选链 ' + result.target.candidates.length + ' 条。',
+          body: '该锚点由拾取器采集，包含 ' + result.target.candidates.length + ' 条候选选择器。',
         },
         placement: index === 0 ? 'right' : 'auto',
       })
       picked.push({ element: result.element, step: step })
       renderPicked()
-      log('pick', '已拾取 ' + describeEl(result.element) + '，候选 ' + result.target.candidates.length + ' 条')
+      log('pick', '已采集 ' + describeEl(result.element) + '，候选选择器 ' + result.target.candidates.length + ' 条')
       return true
     })
   }
@@ -299,16 +299,16 @@
     renderPicked()
     btnPick.disabled = true
     pickState.textContent = '拾取中…'
-    log('info', '进入拾取模式，最多点 ' + PICK_COUNT + ' 个元素')
+    log('info', '已进入拾取模式，最多采集 ' + PICK_COUNT + ' 个元素')
     pickSequence(PICK_COUNT)
       .then(function () {
         btnPick.disabled = false
         if (!pickedFlow) pickState.textContent = '未开始'
-        else log('info', 'JSON 已生成，可以点「用这份 JSON 跑一遍」')
+        else log('info', 'JSON 已生成，可点击「运行这份 JSON」')
       })
       .catch(function (error) {
         btnPick.disabled = false
-        pickState.textContent = '出错'
+        pickState.textContent = '异常'
         log('error', error.message)
       })
   })
@@ -321,7 +321,7 @@
       renderer: TapLu.driverRenderer(),
       debug: true,
       onMiss: function (report) {
-        log('miss', '拾取流程第 ' + report.stepId + ' 步落空')
+        log('miss', '拾取流程第 ' + report.stepId + ' 步候选全部未命中')
       },
       onError: function (error) {
         log('error', error.message)
@@ -333,10 +333,10 @@
         tagState.textContent = '拾取流程 ' + (event.state.stepIndex + 1) + ' / ' + event.state.total + ' 步'
         metaTarget.textContent = resolved.element
           ? resolved.element.tagName.toLowerCase() + (resolved.element.id ? '#' + resolved.element.id : '')
-          : '（无目标 / 居中卡片）'
+          : '（无锚点 / 居中显示）'
         metaHit.textContent =
           resolved.hitLevel < 0
-            ? '全部落空'
+            ? '断链（全部未命中）'
             : '第 ' + (resolved.hitLevel + 1) + ' 顺位命中'
         metaTried.textContent = resolved.triedSelectors.length ? resolved.triedSelectors.join(' → ') : '—'
       }
@@ -344,7 +344,7 @@
         tagState.textContent = '拾取流程结束（' + event.reason + '）'
       }
     })
-    log('start', '用拾取器生成的 JSON 跑一遍（' + pickedFlow.steps.length + ' 步）')
+    log('start', '运行拾取器生成的 JSON（' + pickedFlow.steps.length + ' 步）')
     pickedGuide.startFlow(pickedFlow)
   })
 
@@ -361,7 +361,7 @@
 
   renderPicked()
 
-  /* 自检面板：装上了没有、装的哪一版、样式变量有没有生效 */
+  /* 自检面板：检查是否加载成功、加载的版本、样式变量是否生效 */
   ;(function selfCheck() {
     var box = document.getElementById('selfcheck')
     var style = getComputedStyle(document.documentElement)

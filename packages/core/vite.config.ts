@@ -12,7 +12,7 @@ const pkg = JSON.parse(
  *   dist/taplu.iife.js   IIFE   → <script src> 直用，挂全局 `TapLu`
  *   dist/taplu.css       → 主题变量与基础样式（渲染层样式由 renderer 自带）
  *
- * 双形态是硬承诺，所以 IIFE 不是“顺手产出的一个额外文件”，
+ * 双形态是硬承诺，所以 IIFE 不是“附带产出的额外文件”，
  * 而是每次 build 都要被 scripts/verify-iife.mjs 检查的对象。
  */
 export default defineConfig({

@@ -1,21 +1,21 @@
 import { describeTarget, type PickOptions, type PickedElement } from './target'
 
 /**
- * 拾取器的「交互」半边：进入拾取模式，用户点哪个元素就给哪个元素采一条候选链。
+ * 拾取器的交互部分：进入拾取模式后，用户点击哪个元素，就为该元素采集一组候选选择器。
  *
- * 刻意不依赖任何框架与构建工具：一个 Promise、一层高亮框、若干 capture 监听。
- * 宿主（builder 页面、控制台、甚至一段临时脚本）拿到结果自己决定怎么用，
- * 内核不接管 UI，也不往页面里塞按钮。
+ * 不依赖任何框架与构建工具，仅使用一个 Promise、一层高亮框与若干 capture 监听。
+ * 结果交由宿主（builder 页面、控制台或临时脚本）自行使用：内核不接管界面，
+ * 也不向页面插入按钮。
  */
 
 export interface PickModeOptions extends PickOptions {
-  /** 在哪个文档里拾取，缺省 window.document（iframe 场景由宿主传入） */
+  /** 拾取所在的文档，缺省 window.document（iframe 场景由宿主传入） */
   doc?: Document
   /** 顶部提示文案 */
   hint?: string
-  /** 悬停时回报，宿主可以自己做联动高亮 */
+  /** 悬停回调，宿主可据此实现联动高亮 */
   onHover?: (element: Element | null) => void
-  /** 外部取消（组件卸载、切页） */
+  /** 外部取消信号（组件卸载、切换页面） */
   signal?: AbortSignal
 }
 
@@ -28,7 +28,7 @@ export function isPicking(): boolean {
 
 const STYLE_ID = 'taplu-picker-style'
 const PRIMARY = 'var(--taplu-primary, #2563eb)'
-const DEFAULT_HINT = '点击要高亮的元素（按住 Alt 选具体的子元素），Esc 取消'
+const DEFAULT_HINT = '点击要高亮的锚点元素；按住 Alt 选择具体子元素；Esc 取消'
 
 const CSS = `
 [data-taplu-picker] { box-sizing: border-box; }
@@ -65,22 +65,22 @@ function ensureStyle(doc: Document): void {
 }
 
 /**
- * 进入拾取模式，返回用户点中的元素与它的候选链；Esc / 外部取消返回 null。
+ * 进入拾取模式，返回用户点中的元素及其候选选择器；按 Esc 或外部取消时返回 null。
  *
- * 注意事项都在实现里：所有监听走 capture 阶段，点哪儿都不会触发宿主页面的业务
- * （「点一下这个删除按钮」绝不能在采集阶段真的把数据删了）。
+ * 所有监听均注册在 capture 阶段：拾取过程中不会触发宿主页面的业务逻辑，
+ * 例如采集「删除」按钮时不会真正删除数据。
  */
 export function pickElement(options: PickModeOptions = {}): Promise<PickedElement | null> {
   const doc = options.doc ?? (typeof document === 'undefined' ? null : document)
   if (!doc) return Promise.resolve(null)
 
-  // 新会话接手时，先让旧的收摊（旧 Promise 以 null 结束，调用方不会被吊死）
+  // 新会话开始时先结束旧会话（旧 Promise 以 null 结束，调用方不会持续等待）
   cancelCurrent?.()
 
   ensureStyle(doc)
 
-  // 跨 realm 陷阱：iframe 里的元素不是宿主 realm 的 Element 实例，
-  // 直接用 `instanceof Element` 会全部判 false（拾取器会静默失效）。
+  // 跨 realm 注意：iframe 内的元素不是宿主 realm 的 Element 实例，
+  // 直接使用 `instanceof Element` 会全部判为 false，导致拾取器静默失效。
   const ElementOfDoc = (doc.defaultView?.Element ?? Element) as typeof Element
   const asElement = (node: EventTarget | null): Element | null =>
     node && node instanceof ElementOfDoc ? (node as Element) : null
@@ -137,12 +137,12 @@ export function pickElement(options: PickModeOptions = {}): Promise<PickedElemen
 
   const onClick = (event: MouseEvent): void => {
     if (isOwn(event.target)) return
-    // 采集阶段绝不能真的点下去：删除按钮、提交表单都会立刻生效
+    // 采集阶段不得真正触发点击：删除按钮与表单提交会立即生效
     event.preventDefault()
     event.stopPropagation()
     const raw = asElement(event.target) ?? hovered
     if (!raw) return
-    // 按住 Alt 时不做提升：想要的就是这一刻点到的这个节点
+    // 按住 Alt 时不提升到祖先元素，返回当前点中的节点
     const target = resolvePickTarget(raw, { escalate: !event.altKey })
     finish({ element: target, target: describeTarget(target, options) })
   }
@@ -199,21 +199,21 @@ export function pickElement(options: PickModeOptions = {}): Promise<PickedElemen
   return promise
 }
 
-/** 点容器里的文字时，默认提升到最近的 `data-guide` 祖先：作者标了它就是希望整块被讲。 */
+/** 点到容器内文字时，默认提升到最近的 `data-guide` 祖先元素：该标记表示整块需要讲解。 */
 const ESCALATE_DEPTH = 4
 
 export interface ResolvePickTargetOptions {
-  /** 是否允许提升到带 data-guide 的祖先，缺省 true（Alt 点选时传 false） */
+  /** 是否允许提升到带 data-guide 的祖先元素，缺省 true（Alt 点选时传 false） */
   escalate?: boolean
   maxDepth?: number
 }
 
 /**
- * 把「用户实际点到的最里层元素」换算成「应该被讲解的元素」。
+ * 将用户实际点中的最内层元素，换算为应被讲解的元素。
  *
- * 规则只有一条：**只在 `data-guide` 上提升**。
- * id 和文案常常落在叶子节点上，而 data-guide 是作者有意标注的语义块，
- * 点它内部任何位置都应该是「讲这块」。想精确到子元素就按住 Alt。
+ * 规则仅一条：**只在 `data-guide` 上提升**。
+ * id 与文案通常落在叶子节点上，而 data-guide 是作者显式标注的语义块，
+ * 点击其内部任意位置都应讲解该块。需要精确到子元素时按住 Alt。
  */
 export function resolvePickTarget(
   element: Element,
@@ -231,7 +231,7 @@ export function resolvePickTarget(
   return element
 }
 
-/** 提示条里那行短描述：`button#wz-next` 或 `div.pg-drop` 之类的可读形式 */
+/** 提示条中的短描述，采用 `button#wz-next` 或 `div.pg-drop` 的可读形式 */
 function describeShort(element: Element): string {
   const tag = element.tagName.toLowerCase()
   const id = element.getAttribute('id')

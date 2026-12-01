@@ -16,7 +16,7 @@
       }
       .host {
         padding: 18px 24px 24px;
-        /* 右侧给配置台抽屉留 400px，不然 iframe 的重要内容会被盖住 */
+        /* 右侧为配置台抽屉保留 400px，避免遮盖 iframe 中的重要内容 */
         padding-right: 424px;
       }
       .host h1 { margin: 0 0 6px; font-size: 18px; }
@@ -37,11 +37,11 @@
   </head>
   <body>
     <div class="host">
-      <h1>被引导的页面运行在 iframe 里</h1>
+      <h1>被引导的页面运行于 iframe 中</h1>
       <p>
-        配置台在宿主页面，被引导的页面在 iframe 内。点「预览」时，配置台会往 iframe 里注入一份
-        <code>taplu.iife.js</code>，让播放器在 iframe 自己的文档里画遮罩——跨文档只能这么办。
-        <a href="./index.html">← 回介绍页</a>
+        配置台位于宿主页面，被引导的页面位于 iframe 内。点击「预览」时，配置台会向 iframe 注入一份
+        <code>taplu.iife.js</code>，由播放器在 iframe 自身的文档中绘制遮罩；锚点与遮罩位于不同文档时必须如此处理。
+        <a href="./index.html">← 返回介绍页</a>
       </p>
       <iframe id="target" src="./frame-target.html" title="被引导的页面"></iframe>
     </div>
@@ -52,7 +52,7 @@
       var frame = document.getElementById('target')
       TapLuBuilder.createBuilder({
         frame: frame,
-        // 显式给出播放器地址：iframe 预览要靠它把 TapLu 注入进去
+        // 显式指定播放器地址：iframe 预览依赖该地址注入 TapLu
         playerUrl: '../../packages/core/dist/taplu.iife.js',
         name: '演示：iframe 里的新建查分',
         key: 'demo-frame',
