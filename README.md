@@ -19,7 +19,7 @@ TapLu 是一个**页面内交互式引导**的运行时：你把「先点这里�
 
 它不假装自己是平台：没有后台、没有数据库、不用注册账号、不用 Docker。配置从哪来由你决定——一起来的 `memoryStore(flow)`，或者你自己的接口 `httpStore('/api/guides')`。
 
-**当前状态：M1（内核）已跑通。** 数据模型与运行时 API 契约见 [docs/01-契约-数据模型与API.md](docs/01-契约-数据模型与API.md)，验收记录见 [docs/02-验收-M1内核.md](docs/02-验收-M1内核.md)。现在能做的：一份 JSON + 一个 `<script>` 标签，在真实页面上高亮元素、遮住其余部分、弹解说（可带图片）、只在用户真的点了目标才走下一步、元素被改版时沿候选链降级找到它。**跨页续播（M2）与页内拾取器（M3）还没写。** 0.1.0 之前请勿在生产环境依赖。
+**当前状态：M2（跨页续播）已跑通。** 契约见 [docs/01-契约-数据模型与API.md](docs/01-契约-数据模型与API.md)，验收记录见 [docs/02-验收-M1内核.md](docs/02-验收-M1内核.md) 与 [docs/03-验收-M2跨页.md](docs/03-验收-M2跨页.md)。现在能做的：一份 JSON + 一个 `<script>`，在真实页面上高亮元素、弹解说、只在用户真点了目标才走下一步、元素改版时沿候选链降级；一条引导走完可以在**下一页接着放**（`sessionStorage` 便签，30 分钟窗口）。**页内拾取器（M3）还没写。** 0.1.0 之前请勿在生产环境依赖。
 
 ---
 
@@ -135,7 +135,7 @@ guide.on('end', () => { /* 只在这时才该写"已完成" */ })
 | **必须真的操作**：监听点击/输入/变化/路由跳转，超时按策略跳过、中止或只提醒一次 | 已实现 |
 | **选择器自愈**：候选链逐级降级，全落空时上报 miss 而不是炸掉页面 | 已实现 |
 | 进度记录：内存 store 记下完成/跳过到哪一步，miss 也能收 | 已实现 |
-| **跨页续播**：flow 之间用 `next` 串联，`sessionStorage` 保存 30 分钟窗口 | 契约已定（M2） |
+| **跨页续播**：flow 之间用 `next` 串联，`sessionStorage` 便签 30 分钟窗口，`resume()` 一句接上 | 已实现 |
 | **元素点选器**：在页面里直接点元素生成步骤，不装浏览器扩展 | 契约已定（M3） |
 | 同源 iframe / 小程序 `<web-view>` 内的引导 | 契约已定 |
 | 无障碍（焦点陷落、`aria-live`、键盘操作） | 待设计 |
@@ -205,7 +205,7 @@ guide.on('end', () => { /* 只在这时才该写"已完成" */ })
 - [x] 数据模型与运行时 API 契约（[docs/01](docs/01-契约-数据模型与API.md)）
 - [x] **M0 脚手架**：pnpm workspace + Vite 多入口 + TS + ESLint，三产物（ESM/CJS/IIFE）与 `taplu.css` 可出，`apps/playground` 纯 `<script>` 验收
 - [x] **M1 内核**：resolver（候选链自愈）+ controller（推进/必须真操作/进度）+ driver.js renderer + memoryStore，`<script>` 能跑完一条四步骤引导，且删掉 `data-guide` 后自动降级到第二候选
-- [ ] **M2 跨页**：flow 串联、sessionStorage 进度、httpStore
+- [x] **M2 跨页**：flow 用 `next` 串联、`sessionStorage` 便签与进度、`httpStore`、`createBrowserRouter()`；playground 拆成两页，第 1 页结束后第 2 页自动续上
 - [ ] **M3 拾取器**：`enterPickMode()` 页内点选元素生成步骤（含候选链采集）
 - [ ] **M4 门面**：演示页、文档站、`useGuide` 适配层
 - [ ] **M5 生态**：Vue/React 示例、断链上报看板（可选）

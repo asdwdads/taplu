@@ -34,17 +34,20 @@
 
   var flow = {
     schemaVersion: 1,
-    key: 'demo-publish',
+    key: 'demo-publish-a',
     version: 1,
-    name: '发布一条查分查询',
+    name: '发布一条查分查询（第 1 页：上传）',
     theme: { primary: '#2563eb' },
+    meta: { activityId: 'demo-2026-11' },
+    /* 这一条走完，下一页接着放 demo-publish-b —— 这就是跨页续播的写法 */
+    next: [{ flowKey: 'demo-publish-b', route: '/apps/playground/page-b.html', carryState: true }],
     steps: [
       {
         id: 'welcome',
         placement: 'center',
         content: {
-          title: '先认识这三步',
-          body: '这条引导会带你走一遍「发布一条查询」：上传名单 → 设置查询 → 发布分享。点遮罩可以跳过当前这步，右上角的关闭随时能结束。',
+          title: '先认识这条线',
+          body: '这条引导会带你走一遍「发布一条查询」，分两页：这页上传名单，下一页设置和发布。点遮罩可以跳过当前这步，右上角的关闭随时能结束。',
         },
         allow: { previous: false, close: true, clickOutside: 'skip' },
       },
@@ -85,7 +88,7 @@
         placement: 'top',
         content: {
           title: '这一步得你自己点',
-          body: '这个按钮不点，引导不会往前走（8 秒后会提醒你一次，再等 8 秒才允许跳过）。这就是「必须真的操作」。',
+          body: '这个按钮不点，引导不会往前走（8 秒后提醒你一次，再等 8 秒才允许跳过）。点了之后它会跳到第 2 页，引导在那里自动接上。',
         },
         advance: {
           mode: 'action',
@@ -93,30 +96,15 @@
         },
         allow: { previous: false, close: true, clickOutside: 'block' },
       },
-      {
-        id: 'draft',
-        target: {
-          candidates: [
-            { kind: 'attr', expr: 'data-guide="save-draft"', weight: 100 },
-            { kind: 'id', expr: 'wz-save', weight: 80 },
-            { kind: 'text', expr: '保存为草稿', weight: 60 },
-          ],
-        },
-        placement: 'top',
-        content: {
-          title: '改到一半可以先存着',
-          body: '草稿不对外，家长看不到。等设置齐了再发布，线上那份不会因为你的编辑而变。',
-        },
-        advance: { mode: 'click' },
-        allow: { previous: true, close: true, clickOutside: 'skip' },
-      },
     ],
   }
 
-  var store = TapLu.createMemoryStore({ flows: [flow] })
+  var store = TapLu.createSessionStore({ flows: [flow] })
+  var router = TapLu.createBrowserRouter()
 
   var guide = TapLu.createGuide({
     store: store,
+    router: router,
     renderer: TapLu.driverRenderer({ allowHtml: true }),
     debug: true,
     onMiss: function (report) {
@@ -146,6 +134,10 @@
     if (event.type === 'end') {
       tagState.textContent = '已结束（' + event.reason + '）'
       log('end', '结束原因：' + event.reason)
+      var pending = guide.pending()
+      if (pending) {
+        log('info', '留了续播便签：' + pending.flowKey + ' → 等到 ' + pending.route + ' 再放（带过去 ' + JSON.stringify(pending.carry ?? null) + '）')
+      }
       return
     }
 
@@ -156,14 +148,22 @@
 
   document.getElementById('btn-start').addEventListener('click', function () {
     logEl.innerHTML = ''
-    log('start', '开始引导 demo-publish')
-    guide.start('demo-publish')
+    log('start', '开始引导 demo-publish-a')
+    guide.start('demo-publish-a')
   })
 
   document.getElementById('btn-reset').addEventListener('click', function () {
-    guide.resetProgress('demo-publish')
+    guide.resetProgress('demo-publish-a')
     tagState.textContent = '未开始'
     log('info', '进度已重置，下次可当作首次进入')
+  })
+
+  /* 这个按钮既是被引导的目标，也真的会跳走——跳到第 2 页，引导在那里接上 */
+  document.getElementById('wz-next').addEventListener('click', function () {
+    log('info', '0.15 秒后跳到第 2 页（设置与发布）')
+    setTimeout(function () {
+      window.location.href = './page-b.html'
+    }, 150)
   })
 
   /* 模拟一次「页面改版」：把语义属性摘掉，看候选链怎么降级 */

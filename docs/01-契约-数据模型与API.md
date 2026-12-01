@@ -152,12 +152,17 @@ interface GuideLink {
 }
 ```
 
-跨页续播规则：
+跨页续播规则（M2 已实现，代码在 `controller.ts` 的 `handoff()` 与 `resume()`）：
 
-1. 当前 flow 最后一步完成后，往 `sessionStorage` 写 `{flowKey: next, route, savedAt}`。
-2. 宿主路由变化 → controller 检查 sessionStorage 是否有待续播 flow，且 `route` 匹配（`router.getRoute()` 前缀匹配）→ 自动 start。
-3. 续播窗口 30 分钟，超时丢弃（避免用户第二天打开突然弹引导）。
-4. 宿主主动 `guide.start(key)` 时，优先级高于续播。
+1. 当前 flow **正常走完**（`reason === 'done'`）且写了 `next` 时：
+   - `next` 里的 `route` 没写，或者就是当前页 → **本页立刻接着放**下一条 flow；
+   - 写了别的 `route` → 往 `sessionStorage` 写一张便签 `{flowKey, route, carry, at}`，等翻页再用。
+2. 到了那一页，宿主调一句 `guide.resume()`（或传入 `router` 并保持 `autoResume` 默认开，路由变化时自动续）：
+   `route` 匹配且窗口未过期 → 接着放，并**消费掉便签**（只能续一次）。
+3. 窗口 30 分钟（`continueWindowMs` 可改，0 表示不过期），过期便签在读取时自动丢弃——避免用户第二天打开突然弹引导。
+4. 宿主主动 `guide.start(key)` 时优先级高于续播：传了 key 就按传的来。
+5. 路由匹配规则：`undefined`/空串 = 哪一页都算；以 `*` 结尾 = 前缀匹配（`/p/*` 命中 `/p/abc`）；其余 = 忽略查询串、锚点与结尾斜杠后精确比较。**不做隐式前缀**，避免 `/p/abc` 把 `/p/abcdef` 也吃了。
+6. `carryState: true`（缺省）时，便签里带上上一条 flow 的 `meta`，宿主可以用 `guide.pending()?.carry` 取（例如「刚才那个活动 id」）。
 
 ### 3.6 GuideContent
 
@@ -359,9 +364,12 @@ interface GuideMissReport {
 
 | 实现 | 包 | 说明 |
 |---|---|---|
-| `memoryStore` | core | 默认。不持久化，测试和 demo 用 |
-| `localStore` | `store-local` | localStorage；flow 从 `/flows/*.json` 静态文件读，进度存本地 |
-| `httpStore` | `store-http` | 通用 REST：`GET {base}/flows?route=`、`GET {base}/flows/{key}`、`GET/POST {base}/progress`、`POST {base}/miss`。路径与字段映射可配 |
+| `createMemoryStore()` | core | 默认。不持久化，测试和 demo 用 |
+| `createSessionStore()` | core | sessionStorage：进度与 miss 跟着标签页走，30 分钟 TTL；无痕模式下自动退回内存 |
+| `createHttpStore({baseUrl})` | core | 通用 REST：`GET {base}/flows?page=`、`GET {base}/flows/{key}`、`GET {base}/progress/{key}`、`POST {base}/progress`、`POST {base}/miss`。任何一次失败都静默降级，不抛给宿主 |
+| `createContinuationStore()` | core | 跨页续播便签，缺省存 sessionStorage（`taplu:continue`） |
+
+> 进度与便签都选 session 而不是 local：引导的「首次」语义是「这一趟第一次」，用户关掉标签页下次重新教反而更对。真要跨会话只弹一次，换成 `createHttpStore()` 自己判。
 
 ---
 
@@ -378,20 +386,29 @@ const guide = createGuide({
   allowHtml?: boolean,            // 默认 false
   debug?: boolean,                // 默认 false，打印解析过程
   continueOnMiss?: boolean,       // 默认 true，未命中跳过该步
+  waitForElementMs?: number,      // 默认 3000
+  continuation?: ContinuationStore, // 默认 sessionStorage 便签
+  continueWindowMs?: number,      // 默认 30 分钟，0 = 不过期
+  autoResume?: boolean,           // 默认 true：路由变化时自动续上匹配的便签
   onMiss?: (report: GuideMissReport) => void,
-  onError?: (err: Error, ctx: { phase: string; stepId?: string }) => void,
+  onError?: (err: Error) => void,
 })
 
 interface GuideRouter {
   getRoute(): string
-  onChange(cb: () => void): () => void   // 返回取消订阅函数
+  onChange(cb: (route: string) => void): () => void   // 返回取消订阅函数
 }
+
+// 内置：createBrowserRouter()（pathname + search，监听 popstate/hashchange）
+//      createStaticRouter('/fixed')（测试与单页场景）
 ```
 
 ### 5.2 控制
 
 ```ts
-guide.start(key: string): Promise<void>
+guide.start(key?: string): Promise<boolean>   // 不传 key 时先试续播，再报错
+guide.resume(): Promise<boolean>              // 只做续播：没便签/路由不对就返回 false 且不画东西
+guide.pending(): PendingContinuation | null   // 看一眼便签（不消费）
 guide.startFlow(flow: GuideFlow): Promise<void>   // 直接给 JSON，不经 store
 guide.next(): Promise<void>
 guide.prev(): Promise<void>
@@ -581,3 +598,7 @@ core 的构建产物：
 | 11-30 | 包装只做**薄包装**（框架无关），不做 `useGuide` | 维护面最小、换框架不重做；事件回调带完整状态快照，以后加包装只需薄转发（约 1 人日/框架） |
 | 11-30 | 定位为**开源项目**（Apache-2.0 内核） | 主人要一个拿得出手的作品；也避免被收费平台卡脖子 |
 | 11-30 | 不做 open-core 的“目录歧视”授权 | Usertour 那种 `ee`/`enterprise` 目录另有许可的做法，会让自托管客户不敢用 |
+| 12-01 | 跨页便签放 **sessionStorage**（`taplu:continue`），消费一次即清；30 分钟窗口 | 换页就是换文档，内存必丢；窗口过期自动丢，避免第二天突然弹引导 |
+| 12-01 | 路由匹配**显式**：不写=任意页，尾星=前缀，其余精确（忽略查询串/锚点/尾斜杠） | 「隐式前缀」会让 `/p/abc` 吃掉 `/p/abcdef`，这种 bug 出现在引导里用户只会觉得「它乱弹」 |
+| 12-01 | `next` 的 `route` 不写时**本页立刻接着放** | 不然「紧接着再讲一步」要绕一大圈给个假路由 |
+| 12-01 | 进度实现先做 `createSessionStore`，不做 `localStore` | 第一版要的是「这一趟教完」，不是跨会话统计；localStorage 的永久语义反而容易变成「永远不再提示」 |

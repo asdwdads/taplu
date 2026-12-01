@@ -200,6 +200,22 @@ export interface GuideRouter {
   onChange(handler: (route: string) => void): () => void
 }
 
+/** 跨页续播的便签：这条做完了，下一页接着放哪条 */
+export interface PendingContinuation {
+  flowKey: string
+  /** 缺省表示「哪一页都行」；`/p/*` 表示前缀匹配 */
+  route?: string
+  /** 需要带过去的东西（`link.carryState` 为真时就是上一条 flow 的 meta） */
+  carry?: unknown
+  at: number
+}
+
+export interface ContinuationStore {
+  read(now?: number): PendingContinuation | null
+  write(pending: PendingContinuation): void
+  clear(): void
+}
+
 /* ── 运行时 ─────────────────────────────────────────────── */
 
 export interface ResolvedStep {
@@ -249,6 +265,12 @@ export interface GuideInstanceOptions {
   waitForElementMs?: number
   /** 目标查找的根节点，缺省 document */
   root?: ParentNode
+  /** 跨页续播便签的存放处，缺省 sessionStorage（30 分钟窗口） */
+  continuation?: ContinuationStore
+  /** 续播窗口毫秒数，缺省 30 分钟；填 0 表示不过期 */
+  continueWindowMs?: number
+  /** 路由变化时自动续上匹配的便签，缺省 true */
+  autoResume?: boolean
   onMiss?: (report: GuideMissReport) => void
   onError?: (error: Error) => void
 }

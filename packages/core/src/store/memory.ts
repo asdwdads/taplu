@@ -1,4 +1,4 @@
-import type { GuideFlow, GuideMissReport, GuideProgress, GuideStore } from '../types'
+import type { GuideFlow, GuideMissReport, GuideProgress } from '../types'
 
 /**
  * 内存 store —— 零配置试用、单元测试、以及「只想弹一次」的场景。
@@ -14,9 +14,13 @@ export interface MemoryStoreOptions {
   onMiss?: (report: GuideMissReport) => void
 }
 
-export interface MemoryStore extends GuideStore {
+export interface MemoryStore {
   readonly misses: GuideMissReport[]
   addFlow(flow: GuideFlow): void
+  loadFlow(key: string): GuideFlow | null
+  getProgress(key: string): GuideProgress | null
+  saveProgress(progress: GuideProgress): void
+  reportMiss(report: GuideMissReport): void
 }
 
 export function createMemoryStore(options: MemoryStoreOptions = {}): MemoryStore {

@@ -28,6 +28,15 @@ export { driverRenderer } from './renderer/driver'
 export type { DriverRendererOptions } from './renderer/driver'
 export { createMemoryStore } from './store/memory'
 export type { MemoryStore, MemoryStoreOptions } from './store/memory'
+export { createSessionStore } from './store/session'
+export type { SessionStore, SessionStoreOptions, StorageLike } from './store/session'
+export { createHttpStore } from './store/http'
+export type { HttpStore, HttpStoreOptions } from './store/http'
+
+/* 跨页：路由注入 + 续播便签 */
+export { createBrowserRouter, createStaticRouter } from './router/browser'
+export { createContinuationStore, routeMatches } from './continuation'
+export type { ContinuationOptions } from './continuation'
 
 /* 自愈解析：想自己写渲染层或做断链诊断的人会直接用这些 */
 export { resolveTarget, waitForTarget, matchesExpect, isVisible } from './resolver'

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TapLu · 验收台（第 2 页：设置与发布）</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="../../packages/core/dist/taplu.css" />
+    <link rel="stylesheet" href="./playground.css" />
+  </head>
+  <body>
+    <header class="pg-head">
+      <div class="pg-brand">
+        <span class="pg-logo">踏</span>
+        <div>
+          <h1>第 2 页：设置与发布</h1>
+          <p>这是另一次页面加载——第 1 页留下的便签，会在这里自动接上。</p>
+        </div>
+      </div>
+      <div class="pg-head-actions">
+        <a class="pg-btn" href="./index.html">← 回第 1 页</a>
+        <button id="btn-resume" class="pg-btn primary">手动继续</button>
+        <button id="btn-clear" class="pg-btn">清掉便签</button>
+      </div>
+    </header>
+
+    <main class="pg-grid">
+      <section class="pg-panel">
+        <div class="pg-panel-head">
+          <h2>被引导的页面（模拟「设置与发布」）</h2>
+          <span class="pg-tag">第二页</span>
+        </div>
+
+        <div class="pg-mock" id="mock">
+          <div class="pg-mock-title">
+            <strong>设置查询条件</strong>
+            <span>草稿随便改，发布后才对家长生效</span>
+          </div>
+
+          <div class="pg-steps">
+            <span class="pg-step done">1 上传数据</span>
+            <span class="pg-step on">2 设置查询</span>
+            <span class="pg-step">3 发布分享</span>
+          </div>
+
+          <ul class="pg-preview">
+            <li><span>姓名</span><span>班级</span><span>总分</span></li>
+            <li><span>张同学</span><span>三年二班</span><span>612</span></li>
+          </ul>
+
+          <div class="pg-mock-foot">
+            <button class="pg-btn" id="wz-save">保存为草稿</button>
+            <button class="pg-btn primary" id="wz-publish" data-guide="publish">发布</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="pg-panel">
+        <div class="pg-panel-head">
+          <h2>引导在做什么</h2>
+          <span class="pg-tag" id="tag-state">未开始</span>
+        </div>
+
+        <ol class="pg-log" id="log"></ol>
+
+        <div class="pg-meta">
+          <div class="pg-meta-row"><span>当前目标</span><b id="meta-target">—</b></div>
+          <div class="pg-meta-row"><span>命中顺位</span><b id="meta-hit">—</b></div>
+          <div class="pg-meta-row"><span>尝试过的选择器</span><b id="meta-tried">—</b></div>
+          <div class="pg-meta-row"><span>续播便签</span><b id="meta-pending">—</b></div>
+        </div>
+
+        <div class="pg-hint">
+          <p><b>这一页要证明的事：</b>页面换了、JS 重新执行、内存全清空，但引导接着上一页说「草稿随便改」。凭据只有 <code>sessionStorage</code> 里那张 30 分钟有效的便签。</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="pg-foot">
+      <div id="selfcheck" class="pg-selfcheck">正在自检…</div>
+      <p class="pg-fine">同样只用 <code>&lt;script&gt;</code> 与 <code>&lt;link&gt;</code>，没有任何构建步骤。</p>
+    </footer>
+
+    <script src="../../packages/core/dist/taplu.iife.js"></script>
+    <script src="./page-b.js"></script>
+  </body>
+</html>

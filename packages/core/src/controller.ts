@@ -1,6 +1,8 @@
+import { routeMatches, createContinuationStore } from './continuation'
 import { resolveTarget, waitForTarget } from './resolver'
 import { createMemoryStore } from './store/memory'
 import type {
+  ContinuationStore,
   GuideEventHandler,
   GuideFlow,
   GuideInstanceOptions,
@@ -10,6 +12,7 @@ import type {
   GuideState,
   GuideStep,
   GuideStore,
+  PendingContinuation,
   ResolvedStep,
   ShowContext,
 } from './types'
@@ -24,8 +27,15 @@ import type {
 const DEFAULT_WAIT_MS = 3000
 
 export interface GuideInstance {
-  /** 开始一条引导；不传 key 就沿用上一次的 */
+  /**
+   * 开始一条引导。
+   * 不传 key：先看有没有跨页续播的便签（匹配当前路由就接着放），再退回上一次的 flow。
+   */
   start(flowKey?: string): Promise<boolean>
+  /** 只做续播：有便签且路由匹配才启动，否则返回 false 且什么都不画 */
+  resume(): Promise<boolean>
+  /** 看一眼便签（不消费），调试与「继续上次引导」按钮用 */
+  pending(): PendingContinuation | null
   startFlow(flow: GuideFlow): Promise<boolean>
   next(): void
   prev(): void
@@ -52,11 +62,15 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
   const store: GuideStore = options.store ?? createMemoryStore()
   const renderer: GuideRenderer | null = options.renderer ?? null
   const handlers = new Set<GuideEventHandler>()
+  const continuation: ContinuationStore =
+    options.continuation ?? createContinuationStore({ windowMs: options.continueWindowMs })
 
   let flow: GuideFlow | null = null
   let index = 0
   let active = false
   let cleaning: Array<() => void> = []
+
+  const currentRoute = (): string => options.router?.getRoute() ?? ''
 
   const debug = options.debug === true
   const log = (message: string): void => {
@@ -143,13 +157,54 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
   }
 
   function finish(reason: 'done' | 'skipped' | 'closed' | 'error'): void {
-    const key = flow?.key ?? ''
+    const finished = flow
+    const key = finished?.key ?? ''
     active = false
     cleanup()
     renderer?.hide()
     saveProgress(reason === 'done' ? 'done' : reason === 'skipped' ? 'skipped' : 'started')
     emit({ type: 'end', flowKey: key, reason })
     emit({ type: 'change', state: snapshot() })
+    if (reason === 'done' && finished) handoff(finished)
+  }
+
+  /**
+   * 一条 flow 走完了，看看 `next` 说接下来去哪。
+   *
+   * - 没写 route，或者 route 就是当前页 → 本页立刻接着放
+   * - 写了别的 route → 留一张便签，等到了那一页再续（30 分钟作废）
+   */
+  function handoff(finished: GuideFlow): void {
+    const links = finished.next ?? []
+    const link = links[0]
+    if (!link) return
+    const route = currentRoute()
+    if (!link.route || routeMatches(link.route, route)) {
+      log(`本页接着放 ${link.flowKey}`)
+      void loadAndBegin(link.flowKey)
+      return
+    }
+    continuation.write({
+      flowKey: link.flowKey,
+      route: link.route,
+      carry: link.carryState === true ? finished.meta : undefined,
+      at: Date.now(),
+    })
+    log(`留了续播便签：${link.flowKey}（等到 ${link.route} 再放）`)
+  }
+
+  async function loadAndBegin(key: string): Promise<boolean> {
+    try {
+      const loaded = await store.loadFlow(key)
+      if (!loaded) {
+        fail(new Error(`没有找到引导 ${key}`))
+        return false
+      }
+      return begin(loaded)
+    } catch (error) {
+      fail(error)
+      return false
+    }
   }
 
   /** 需要用户真操作才放行的步骤：监听事件 + 超时兜底 */
@@ -328,24 +383,43 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
     return true
   }
 
+  async function resume(): Promise<boolean> {
+    if (active) return false
+    const pending = continuation.read()
+    if (!pending) return false
+    if (!routeMatches(pending.route, currentRoute())) return false
+    continuation.clear()
+    log(`续上 ${pending.flowKey}（便签来自 ${pending.route ?? '任意页'}）`)
+    return loadAndBegin(pending.flowKey)
+  }
+
+  let unroute: (() => void) | null = null
+  if (options.autoResume !== false && options.router) {
+    unroute = options.router.onChange((route) => {
+      if (active) return
+      const pending = continuation.read()
+      if (!pending || !routeMatches(pending.route, route)) return
+      log(`路由切到 ${route}，自动续上 ${pending.flowKey}`)
+      continuation.clear()
+      void loadAndBegin(pending.flowKey)
+    })
+  }
+
   return {
     async start(flowKey?: string): Promise<boolean> {
       const key = flowKey ?? flow?.key
       if (!key) {
-        fail(new Error('start() 需要一个 flowKey'))
+        if (await resume()) return true
+        fail(new Error('start() 需要一个 flowKey（想接着上次，用 resume()）'))
         return false
       }
-      try {
-        const loaded = await store.loadFlow(key)
-        if (!loaded) {
-          fail(new Error(`没有找到引导 ${key}`))
-          return false
-        }
-        return begin(loaded)
-      } catch (error) {
-        fail(error)
-        return false
-      }
+      return loadAndBegin(key)
+    },
+
+    resume,
+
+    pending(): PendingContinuation | null {
+      return continuation.read()
     },
 
     async startFlow(target: GuideFlow): Promise<boolean> {
@@ -367,6 +441,8 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
       cleanup()
       active = false
       renderer?.destroy()
+      unroute?.()
+      unroute = null
       flow = null
       index = 0
     },

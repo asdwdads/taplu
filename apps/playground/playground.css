@@ -204,6 +204,12 @@ code {
   color: #1d4ed8;
 }
 
+.pg-step.done {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #15803d;
+}
+
 .pg-drop {
   padding: 22px 16px;
   border: 2px dashed #c7d2fe;
