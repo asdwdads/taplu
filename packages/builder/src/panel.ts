@@ -237,7 +237,7 @@ export function createPanel(core: PanelCore): Panel {
     titleInput.value = step.content?.title ?? ''
     titleInput.placeholder = '一句话说清这一步要做什么'
     titleInput.addEventListener('input', () => {
-      core.update(index, { content: { ...(step.content ?? {}), title: titleInput.value } })
+      core.update(index, { content: { title: titleInput.value } })
       touch()
     })
 
@@ -246,7 +246,7 @@ export function createPanel(core: PanelCore): Panel {
     bodyArea.value = step.content?.body ?? ''
     bodyArea.placeholder = '补充说明（可留空）'
     bodyArea.addEventListener('input', () => {
-      core.update(index, { content: { ...(step.content ?? {}), body: bodyArea.value } })
+      core.update(index, { content: { body: bodyArea.value } })
       touch()
     })
 
@@ -360,22 +360,22 @@ export function createPanel(core: PanelCore): Panel {
     }
     allowBox.append(
       mkCheck('允许跳过', step.allow?.skip !== false, (value) => {
-        core.update(index, { allow: { ...(step.allow ?? {}), skip: value } })
+        core.update(index, { allow: { skip: value } })
         touch()
       }),
       mkCheck('显示上一步', step.allow?.previous !== false, (value) => {
-        core.update(index, { allow: { ...(step.allow ?? {}), previous: value } })
+        core.update(index, { allow: { previous: value } })
         touch()
       }),
       mkCheck('允许关闭', step.allow?.close !== false, (value) => {
-        core.update(index, { allow: { ...(step.allow ?? {}), close: value } })
+        core.update(index, { allow: { close: value } })
         touch()
       }),
     )
 
     const outside = selectOf(OUTSIDE, step.allow?.clickOutside ?? 'ignore', (value) => {
       core.update(index, {
-        allow: { ...(step.allow ?? {}), clickOutside: value as 'ignore' | 'skip' | 'block' },
+        allow: { clickOutside: value as 'ignore' | 'skip' | 'block' },
       })
       touch()
     })

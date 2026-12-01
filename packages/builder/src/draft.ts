@@ -68,10 +68,19 @@ export function addStep(draft: BuilderDraft, step: GuideStep, at?: number): numb
   return index
 }
 
+/**
+ * 改一步。`content` / `highlight` / `allow` / `advance` 这四个对象字段做一层合并——
+ * 面板每次只提交自己改的那个键，若整块替换，先填标题再填正文就会把标题冲掉。
+ */
 export function updateStep(draft: BuilderDraft, index: number, patch: Partial<GuideStep>): void {
   const current = draft.steps[index]
   if (!current) return
-  draft.steps[index] = { ...current, ...patch }
+  const next: GuideStep = { ...current, ...patch }
+  if (patch.content) next.content = { ...current.content, ...patch.content }
+  if (patch.highlight) next.highlight = { ...current.highlight, ...patch.highlight }
+  if (patch.allow) next.allow = { ...current.allow, ...patch.allow }
+  if (patch.advance) next.advance = { ...current.advance, ...patch.advance }
+  draft.steps[index] = next
 }
 
 export function removeStep(draft: BuilderDraft, index: number): number {

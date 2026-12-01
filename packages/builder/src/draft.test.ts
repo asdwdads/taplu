@@ -140,3 +140,30 @@ describe('列表文案', () => {
     ).toBe(`css:${long.slice(0, 34)}…`)
   })
 })
+
+describe('updateStep 的合并语义', () => {
+  it('只改正文不会把标题冲掉（面板逐字输入的场景）', () => {
+    const draft = createDraft({ name: 'g' })
+    addStep(draft, { id: 'a', content: { title: '第一步' } })
+    updateStep(draft, 0, { content: { body: '说明' } })
+    expect(draft.steps[0]?.content).toEqual({ title: '第一步', body: '说明' })
+    updateStep(draft, 0, { content: { title: '第二步' } })
+    expect(draft.steps[0]?.content).toEqual({ title: '第二步', body: '说明' })
+  })
+
+  it('allow / highlight / advance 也是一层合并', () => {
+    const draft = createDraft({ name: 'g' })
+    addStep(draft, { id: 'a', advance: { mode: 'action', action: { event: 'click' } }, allow: { skip: false } })
+    updateStep(draft, 0, { advance: { action: { event: 'input' } } })
+    updateStep(draft, 0, { allow: { previous: false } })
+    expect(draft.steps[0]?.advance).toEqual({ mode: 'action', action: { event: 'input' } })
+    expect(draft.steps[0]?.allow).toEqual({ skip: false, previous: false })
+  })
+
+  it('顶层字段直接替换，不会残留旧值', () => {
+    const draft = createDraft({ name: 'g' })
+    addStep(draft, { id: 'a', placement: 'bottom', content: { title: 't' } })
+    updateStep(draft, 0, { placement: 'top' })
+    expect(draft.steps[0]?.placement).toBe('top')
+  })
+})
