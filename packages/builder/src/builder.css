@@ -33,24 +33,38 @@
   box-sizing: border-box;
 }
 
-/* 收起后显示的入口把手 */
-.tb-reopen {
+/* 收起后显示的入口把手：挂在 body 上，不随抽屉一起被移出屏幕 */
+.taplu-builder-handle {
   display: none;
   position: fixed;
-  right: 12px;
-  bottom: 24px;
-  padding: 8px 14px;
-  border: 0;
-  border-radius: 999px;
+  top: 50%;
+  right: 0;
+  transform: translateY(-50%);
+  z-index: 2147483001;
+  padding: 14px 8px;
+  border: 1px solid #e5e8ef;
+  border-right: 0;
+  border-radius: 10px 0 0 10px;
   background: var(--taplu-primary, #2563eb);
   color: #fff;
-  font-size: 13px;
+  font: 13px/1 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  letter-spacing: 2px;
+  writing-mode: vertical-rl;
   cursor: pointer;
-  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.32);
+  box-shadow: -4px 6px 18px rgba(37, 99, 235, 0.32);
 }
 
-.taplu-builder.is-collapsed .tb-reopen {
+.taplu-builder-handle.is-on {
   display: block;
+}
+
+.taplu-builder-handle:hover {
+  filter: brightness(1.06);
+}
+
+.taplu-builder-handle:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -4px;
 }
 
 .tb-head {

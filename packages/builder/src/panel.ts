@@ -113,14 +113,32 @@ export function createPanel(core: PanelCore): Panel {
   const head = mk('header', 'tb-head')
   const title = mk('div', 'tb-title')
   title.append(mk('strong', undefined, '踏路 · 配置台'), mk('span', 'tb-ver', '0.1'))
+  const logOccluded = (): void => {
+    try {
+      console.info('[TapLu builder] 配置台已收起，右上角「踏路」把手可重新打开')
+    } catch {
+      /* 忽略：日志能力缺失不影响收起 */
+    }
+  }
+
+  // 收起后的重开入口必须挂在抽屉之外：抽屉整体被 translateX(100%) 移出屏幕，
+  // 挂在里面会跟着移出去，用户就再也找不到入口。
+  const handle = mk('button', 'taplu-builder-handle', '踏路')
+  handle.type = 'button'
+  handle.setAttribute('aria-label', '打开配置台')
+  const setCollapsed = (on: boolean): void => {
+    root.classList.toggle('is-collapsed', on)
+    handle.classList.toggle('is-on', on)
+    handle.setAttribute('aria-expanded', on ? 'false' : 'true')
+    if (on && !handle.isConnected) document.body.append(handle)
+    if (on) logOccluded()
+  }
+  handle.addEventListener('click', () => setCollapsed(false))
+
   const closeBtn = mk('button', 'tb-icon', '收起')
   closeBtn.type = 'button'
-  closeBtn.addEventListener('click', () => root.classList.add('is-collapsed'))
+  closeBtn.addEventListener('click', () => setCollapsed(true))
   head.append(title, closeBtn)
-
-  const reopen = mk('button', 'tb-reopen', '踏路')
-  reopen.type = 'button'
-  reopen.addEventListener('click', () => root.classList.remove('is-collapsed'))
 
   const meta = mk('div', 'tb-meta')
   const nameInput = mk('input', 'tb-input')
@@ -203,7 +221,7 @@ export function createPanel(core: PanelCore): Panel {
   hitsActions.append(clearHitsBtn)
   hitsBox.append(hitsHint, hitsBody, hitsActions)
 
-  root.append(reopen, head, meta, actions, notice, list, form, hitsBox, jsonBox)
+  root.append(head, meta, actions, notice, list, form, hitsBox, jsonBox)
 
   let formIndex = -1
 
@@ -568,6 +586,7 @@ export function createPanel(core: PanelCore): Panel {
     },
     notice: onNotice,
     destroy(): void {
+      handle.remove()
       root.remove()
     },
   }
