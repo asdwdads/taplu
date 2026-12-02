@@ -8,20 +8,20 @@
 | 项目 | 值 |
 | --- | --- |
 | 包名 | `@liuqinhang/taplu` |
-| 版本 | `0.1.0`（首个正式版） |
-| 标签 | `latest` 指向 `0.1.0` |
+| 版本 | `0.1.1` |
+| 标签 | `latest` 指向 `0.1.1` |
 | 许可 | Apache-2.0 |
 | 产物 | `dist/taplu.iife.js`（全局变量 `TapLu`）、`dist/taplu.mjs`、`dist/taplu.cjs`、`dist/taplu.css`、`dist/index.d.ts` |
 
-`0.1.0` 是首个正式版，`latest` 指向它；此前的 `0.1.0-dev.*` 预发布版本仍在 `next` 与历史版本列表中。
+`0.1.1` 是当前版本，`latest` 指向它。相对 `0.1.0` 的改动只有一处：`createGuide()` 不传 `renderer` 时默认使用内置 driver.js 渲染器，照最小示例抄写即可看到引导。
 
 ## 二、CDN 引入（HTML 模板直接用）
 
 ```html
-<link rel="stylesheet" href="https://unpkg.com/@liuqinhang/taplu@0.1.0/dist/taplu.css"
+<link rel="stylesheet" href="https://unpkg.com/@liuqinhang/taplu@0.1.1/dist/taplu.css"
       integrity="sha384-b+fULtkUVOJhSddbFG/q506WECyl+z/1I3z2wDTV+/MI45b55fxdv3mneIjY2mni" crossorigin="anonymous">
-<script src="https://unpkg.com/@liuqinhang/taplu@0.1.0/dist/taplu.iife.js"
-        integrity="sha384-rNKaLPSdDAkOzMpLJzM7zSp6uBqW0gQeFYZL6R6ugUInVC2nzs4MF9l7sH72bP7T" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@liuqinhang/taplu@0.1.1/dist/taplu.iife.js"
+        integrity="sha384-zl1jV1g+2Qf7eWwWno7l5TgZPUfYeb2vsq4FHQ+1kRjSA7qe84mdGbVzWb8fwrVI" crossorigin="anonymous"></script>
 ```
 
 加载后通过全局变量 `TapLu` 使用：
@@ -48,7 +48,7 @@ const guide = TapLu.createGuide({
 guide.start('publish-query');
 ```
 
-固定版本号是刻意的：`@0.1.0` 之后的 CDN 内容不会随之变化，配合 `integrity` 校验可避免上游更新导致页面行为漂移。升级时同时改版本号与 `integrity`。
+固定版本号是刻意的：`@0.1.1` 之后的 CDN 内容不会随之变化，配合 `integrity` 校验可避免上游更新导致页面行为漂移。升级时同时改版本号与 `integrity`。
 
 ## 三、npm 引入
 
@@ -75,9 +75,9 @@ import { useGuide } from '@liuqinhang/vue'
 
 | 包 | 版本 | 用途 |
 | --- | --- | --- |
-| `@liuqinhang/taplu` | 0.1.0 | 播放内核 |
-| `@liuqinhang/builder` | 0.1.0 | 可视化配置台（点元素生成步骤） |
-| `@liuqinhang/vue` | 0.1.0 | Vue 3 适配层 |
+| `@liuqinhang/taplu` | 0.1.1 | 播放内核 |
+| `@liuqinhang/builder` | 0.1.1 | 可视化配置台（点元素生成步骤） |
+| `@liuqinhang/vue` | 0.1.1 | Vue 3 适配层 |
 
 ## 四、两个接入时容易踩的点
 
@@ -90,7 +90,7 @@ import { useGuide } from '@liuqinhang/vue'
 在浏览器控制台执行：
 
 ```js
-TapLu.version                 // 应输出 0.1.0
+TapLu.version                 // 应输出 0.1.1
 typeof TapLu.createGuide      // 'function'
 ```
 
@@ -107,8 +107,8 @@ CDN 路径的实测截图见 `docs/assets/cdn-smoke-1201-1845.png`：该页的�
 点元素的先后顺序就是步骤顺序，草稿自动存在浏览器本机，刷新不丢；填完点「导出 JSON」拿走。
 
 ```html
-<link rel="stylesheet" href="https://unpkg.com/@liuqinhang/builder@0.1.0/dist/builder.css">
-<script src="https://unpkg.com/@liuqinhang/builder@0.1.0/dist/builder.iife.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/@liuqinhang/builder@0.1.1/dist/builder.css">
+<script src="https://unpkg.com/@liuqinhang/builder@0.1.1/dist/builder.iife.js"></script>
 <script>
   TapLuBuilder.createBuilder({ name: '发布一条查询', key: 'publish-query' });
 </script>

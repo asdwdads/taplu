@@ -1,6 +1,7 @@
 import './taplu.css'
 
-import { createGuide } from './controller'
+import { createGuide as createGuideBase } from './controller'
+import type { GuideInstanceOptions } from './types'
 import { driverRenderer } from './renderer/driver'
 
 declare const __TAPLU_VERSION__: string
@@ -22,7 +23,15 @@ export function info(): TapLuInfo {
 }
 
 /* 运行时三部分：状态机 / 渲染层 / 存储 */
-export { createGuide } from './controller'
+/**
+ * 创建引导实例。
+ *
+ * 不传 `renderer` 时默认使用内置的 driver.js 渲染器（高亮、遮罩、气泡）；
+ * 传 `renderer: null` 可得纯逻辑实例（只跑状态机与存储，不绘制任何界面）。
+ */
+export function createGuide(options: GuideInstanceOptions = {}): ReturnType<typeof createGuideBase> {
+  return createGuideBase({ renderer: driverRenderer(), ...options })
+}
 export type { GuideInstance } from './controller'
 export { driverRenderer } from './renderer/driver'
 export type { DriverRendererOptions } from './renderer/driver'

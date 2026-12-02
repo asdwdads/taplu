@@ -43,9 +43,9 @@ TapLu 是页面内交互式引导的运行时。将操作顺序写成一份 JSON
 
 TapLu 不包含平台侧组件：没有后台、数据库、账号体系，也不需要 Docker。引导配置的来源由接入方决定：随包提供的 `memoryStore(flow)`，或自建接口的 `httpStore('/api/guides')`。
 
-**已发布：`@liuqinhang/taplu@0.1.0`（预发布，`latest` 与 `next` 同指）。** 引入方式见 [docs/13-接入-CDN与npm.md](docs/13-接入-CDN与npm.md)。
+**已发布：`@liuqinhang/taplu@0.1.1`（预发布，`latest` 与 `next` 同指）。** 引入方式见 [docs/13-接入-CDN与npm.md](docs/13-接入-CDN与npm.md)。
 
-**当前状态：M4（可视化配置台）、M4b（锚点健康度排行）、M5（演示站与文档）、M6a（跨页编辑与 iframe 预览）、M6b（Vue 适配层）、M6c（步骤级分支与 React 示例）、M7a（只教一次）、M7b（参考后端）已跑通。** 契约见 [docs/01-契约-数据模型与API.md](docs/01-契约-数据模型与API.md)，中文用词基准见 [docs/00-术语表.md](docs/00-术语表.md)，验收记录见 [docs/02-验收-M1内核.md](docs/02-验收-M1内核.md)、[docs/03-验收-M2跨页.md](docs/03-验收-M2跨页.md)、[docs/04-验收-M3拾取器.md](docs/04-验收-M3拾取器.md)、[docs/05-验收-M4配置台.md](docs/05-验收-M4配置台.md)、[docs/06-验收-M4b锚点健康度.md](docs/06-验收-M4b锚点健康度.md)、[docs/07-验收-M5门面.md](docs/07-验收-M5门面.md)、[docs/08-验收-M6跨页与iframe.md](docs/08-验收-M6跨页与iframe.md)、[docs/09-验收-M6b-Vue适配层.md](docs/09-验收-M6b-Vue适配层.md)、[docs/10-验收-M7a只教一次.md](docs/10-验收-M7a只教一次.md)、[docs/11-验收-M7b参考后端.md](docs/11-验收-M7b参考后端.md)、[docs/12-验收-M6c分支与React示例.md](docs/12-验收-M6c分支与React示例.md)。当前能力：一份 JSON 加一个 `<script>` 即可在真实页面上高亮元素、显示说明、要求用户完成指定操作后才进入下一步，并在元素改版时沿候选链降级；一条引导走完可以在**下一页接着放**（`sessionStorage` 便签，30 分钟窗口）；写教程时不用手写选择器，`pickElement()` 点一下元素就把候选链采回来；配置台 `@liuqinhang/builder` 往页面里挂一个浮动抽屉，拾取 → 填文案 → 立即预览 → 导出或粘贴导入，草稿存在本机；面板里能直接写「走完之后接着教下一页」（flow key + 路径 + 是否带上状态），跨页不再需要手改 JSON；预览走过的每一步都会记下「第几顺位命中」，面板里的**锚点健康度**把「首选已失效、只靠兜底撑着」的步骤排到最前面。对被引导页面位于**同源 iframe** 内的场景，配置台会向 iframe 注入播放器，使遮罩渲染在所在文档中，配置与预览均可用。接口已冻结到 `schemaVersion: 1`；`1.x` 之前仅新增字段。 包已发布到 npm：`@liuqinhang/taplu`、`@liuqinhang/builder`、`@liuqinhang/vue`（三包同为 `0.1.0`），可直接用 unpkg 引入试用；步骤配置可挂配置台点元素生成，不必手写 JSON。
+**当前状态：M4（可视化配置台）、M4b（锚点健康度排行）、M5（演示站与文档）、M6a（跨页编辑与 iframe 预览）、M6b（Vue 适配层）、M6c（步骤级分支与 React 示例）、M7a（只教一次）、M7b（参考后端）已跑通。** 契约见 [docs/01-契约-数据模型与API.md](docs/01-契约-数据模型与API.md)，中文用词基准见 [docs/00-术语表.md](docs/00-术语表.md)，验收记录见 [docs/02-验收-M1内核.md](docs/02-验收-M1内核.md)、[docs/03-验收-M2跨页.md](docs/03-验收-M2跨页.md)、[docs/04-验收-M3拾取器.md](docs/04-验收-M3拾取器.md)、[docs/05-验收-M4配置台.md](docs/05-验收-M4配置台.md)、[docs/06-验收-M4b锚点健康度.md](docs/06-验收-M4b锚点健康度.md)、[docs/07-验收-M5门面.md](docs/07-验收-M5门面.md)、[docs/08-验收-M6跨页与iframe.md](docs/08-验收-M6跨页与iframe.md)、[docs/09-验收-M6b-Vue适配层.md](docs/09-验收-M6b-Vue适配层.md)、[docs/10-验收-M7a只教一次.md](docs/10-验收-M7a只教一次.md)、[docs/11-验收-M7b参考后端.md](docs/11-验收-M7b参考后端.md)、[docs/12-验收-M6c分支与React示例.md](docs/12-验收-M6c分支与React示例.md)。当前能力：一份 JSON 加一个 `<script>` 即可在真实页面上高亮元素、显示说明、要求用户完成指定操作后才进入下一步，并在元素改版时沿候选链降级；一条引导走完可以在**下一页接着放**（`sessionStorage` 便签，30 分钟窗口）；写教程时不用手写选择器，`pickElement()` 点一下元素就把候选链采回来；配置台 `@liuqinhang/builder` 往页面里挂一个浮动抽屉，拾取 → 填文案 → 立即预览 → 导出或粘贴导入，草稿存在本机；面板里能直接写「走完之后接着教下一页」（flow key + 路径 + 是否带上状态），跨页不再需要手改 JSON；预览走过的每一步都会记下「第几顺位命中」，面板里的**锚点健康度**把「首选已失效、只靠兜底撑着」的步骤排到最前面。对被引导页面位于**同源 iframe** 内的场景，配置台会向 iframe 注入播放器，使遮罩渲染在所在文档中，配置与预览均可用。接口已冻结到 `schemaVersion: 1`；`1.x` 之前仅新增字段。 包已发布到 npm：`@liuqinhang/taplu`、`@liuqinhang/builder`、`@liuqinhang/vue`（三包同为 `0.1.1`），可直接用 unpkg 引入试用；步骤配置可挂配置台点元素生成，不必手写 JSON。
 
 想直接看效果：`node scripts/dev-server.mjs`，打开 `http://127.0.0.1:4173/apps/demo/` —— 门面页、一条真的跨页引导（`apps/demo/tour/create.html` → `settings.html`）、配置台（`apps/demo/builder.html`）、iframe 里的配置与预览（`apps/demo/builder-frame.html`）、Vue 示例（`apps/demo-vue/`）、React 示例（`apps/demo-react/`，含分支）、只教一次（`apps/demo/once.html`）、退出方式（`apps/demo/exit.html`）、服务端记录（`apps/demo/server.html`，需先跑 `node apps/store-server/server.mjs`）、文档（`apps/demo/docs.html`）都在那里。
 
@@ -358,9 +358,9 @@ if (picked) {
         └──────────────────────────┘
 ```
 
-`renderer` 是一层接口（`mount/show/hide/destroy`），当前版本使用 [driver.js](https://driver.js.org)（MIT、零依赖）实现高亮与气泡；接口隔离意味着后续替换为自研渲染层时，上层代码无需改动。
+`renderer` 是一层接口（`mount/show/hide/destroy`），当前版本使用 [driver.js](https://driver.js.org)（MIT、零依赖）实现高亮与气泡；接口隔离意味着后续替换为自研渲染层时，上层代码无需改动。`createGuide()` 不传 `renderer` 时默认就用它，传 `renderer: null` 则得到只跑状态机与存储、不绘制任何界面的实例。
 
-代价需明确说明：driver.js **已打进产物**，IIFE 为 61.25KB（gzip 21.01KB）、ESM 为 78.60KB（gzip 23.14KB），不属于十几 KB 的轻量库。权衡结果是划算的——自行实现稳定的遮罩挖空、气泡定位与滚动跟随，通常需要数月处理浏览器差异。如需移除该依赖，实现一个约二十行的自定义 `renderer` 即可。
+代价需明确说明：driver.js **已打进产物**，IIFE 约 79.6KB（gzip 约 28KB）、ESM 约 104KB，不属于十几 KB 的轻量库。权衡结果是划算的——自行实现稳定的遮罩挖空、气泡定位与滚动跟随，通常需要数月处理浏览器差异。如需移除该依赖，实现一个约二十行的自定义 `renderer` 即可。
 
 > 许可说明：`Intro.js` 与 `Shepherd.js` 16.x 均为 **AGPL-3.0**，商业项目引入存在传染风险，因此**不引入，也不参考其源码**。TapLu 内核采用 Apache-2.0（含专利授权），第三方依赖仅使用 MIT。
 
