@@ -290,7 +290,15 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
     active = false
     cleanup()
     renderer?.hide()
-    saveProgress(reason === 'done' ? 'done' : reason === 'skipped' ? 'skipped' : 'started')
+    saveProgress(
+      reason === 'done'
+        ? 'done'
+        : reason === 'skipped'
+          ? 'skipped'
+          : reason === 'closed'
+            ? 'closed'
+            : 'started',
+    )
     emit({ type: 'end', flowKey: key, reason })
     emit({ type: 'change', state: snapshot() })
     const override = branchNext
@@ -328,8 +336,8 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
   /**
    * 判断本设备是否已看过该引导流程。
    *
-   * 仅 done / skipped 视为已看过：中途关闭页面（started）下次仍需继续；
-   * 用户主动跳过（skipped）视为明确结束，此后不再展示。
+   * done / skipped / closed 视为已看过：中途离开页面（started）下次仍需继续，
+   * 而用户主动跳过（skipped）或用关闭按钮、ESC 退出（closed）都表示「不想再看」。
    * flow.start.once === false 表示作者要求每次展示，此处直接返回 false。
    */
   async function hasSeen(key: string): Promise<boolean> {
@@ -337,7 +345,8 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
       const loaded = await store.loadFlow(key)
       if (loaded?.start?.once === false) return false
       const progress = await store.getProgress(key)
-      return progress?.status === 'done' || progress?.status === 'skipped'
+      const status = progress?.status
+      return status === 'done' || status === 'skipped' || status === 'closed'
     } catch (error) {
       // 进度读取失败不应阻止引导：视为未看过并继续
       fail(error)

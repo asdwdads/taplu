@@ -1,4 +1,4 @@
-import './theme.css'
+import './taplu.css'
 
 import { createGuide } from './controller'
 import { driverRenderer } from './renderer/driver'

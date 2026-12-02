@@ -70,3 +70,28 @@
   color: rgba(15, 23, 42, 0.55);
   font-variant-numeric: tabular-nums;
 }
+
+/* 「跳过」按钮：插在底部按钮行左侧，样式跟 driver.js 的次级按钮一致 */
+.taplu-skip {
+  align-self: center;
+  margin-right: auto;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(15, 23, 42, 0.6);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.taplu-skip:hover {
+  color: var(--taplu-text, #0f172a);
+  background: rgba(15, 23, 42, 0.06);
+}
+
+.taplu-skip:focus-visible {
+  outline: 2px solid var(--taplu-primary, #2563eb);
+  outline-offset: 1px;
+}

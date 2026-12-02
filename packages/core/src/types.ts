@@ -88,11 +88,18 @@ export interface GuideAdvance {
 }
 
 export interface GuideAllow {
+  /**
+   * 显示「跳过」按钮。缺省不显示：省略时不渲染该按钮，只有显式写 true 才渲染，
+   * 文案用 `step.skipBtnText`（缺省「跳过」）。点击后跳过当前步骤，最后一步则结束整条流程。
+   */
   skip?: boolean
+  /** 是否显示「上一步」，缺省显示（第一步不显示） */
   previous?: boolean
   /** 元素以外区域的行为：ignore 不响应 / skip 跳过该步骤 / block 阻断推进 */
   clickOutside?: 'ignore' | 'skip' | 'block'
+  /** 是否允许关闭（右上角关闭按钮与 ESC 键），缺省允许。ESC 归属此项，与 keyboard 无关 */
   close?: boolean
+  /** 是否允许键盘控制方向键与 Tab 焦点，缺省允许；不影响 ESC 能否关闭 */
   keyboard?: boolean
 }
 
@@ -135,6 +142,8 @@ export interface GuideStep {
   next?: GuideBranch[]
   /** 锚点未命中时的处理方式，缺省 skip */
   onMiss?: MissPolicy
+  /** `allow.skip: true` 时「跳过」按钮的文案，缺省「跳过」 */
+  skipBtnText?: string
   meta?: Record<string, unknown>
 }
 
@@ -147,6 +156,10 @@ export interface GuideStart {
   trigger?: StartTrigger
   element?: string
   event?: string
+  /**
+   * 是否只教一次：缺省 true，走完（done）、主动跳过（skipped）或主动关闭（closed）都算看过。
+   * 写 false 表示每次进入都展示，`,startOnce()` 也会照常展示。
+   */
   once?: boolean
   delayMs?: number
   waitSeconds?: number
@@ -185,7 +198,17 @@ export interface GuideFlow {
 
 /* ── 进度与上报 ─────────────────────────────────────────── */
 
-export type ProgressStatus = 'started' | 'done' | 'skipped'
+/**
+ * 进度状态。
+ *
+ * - `started`：进过这条流程但没走完（中途离开页面），下次仍会继续教
+ * - `done`：走完最后一步
+ * - `skipped`：用户主动跳过整条流程
+ * - `closed`：用户用关闭按钮或 ESC 主动退出
+ *
+ * `done`、`skipped`、`closed` 都算「看过」，`startOnce()` 不再展示。
+ */
+export type ProgressStatus = 'started' | 'done' | 'skipped' | 'closed'
 
 export interface GuideProgress {
   flowKey: string

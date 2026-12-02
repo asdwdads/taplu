@@ -238,15 +238,20 @@ interface GuideAdvance {
 
 ```ts
 interface GuideAllow {
-  skip?: boolean                              // 默认 true，显示“跳过引导”
+  skip?: boolean                              // 默认不显示「跳过」；显式写 true 才渲染，文案取 step.skipBtnText
   previous?: boolean                          // 默认 true，显示“上一步”
-  clickOutside?: 'ignore' | 'skip' | 'block'  // 点遮罩：忽略 / 跳过本步 / 完全挡住（默认 block）
-  close?: boolean                             // 默认 true，右上角 ×
-  keyboard?: boolean                          // 默认 true：←/→/Esc
+  clickOutside?: 'ignore' | 'skip' | 'block'  // 点遮罩：忽略 / 跳过本步 / 完全挡住（默认 ignore）
+  close?: boolean                             // 默认 true：右上角 × 与 Esc 键
+  keyboard?: boolean                          // 默认 true：方向键与 Tab 焦点；不影响 Esc
 }
 ```
 
 > `clickOutside: 'block'` + `close:false` + `skip:false` 表示用户只能通过「下一步」走完整个流程，该组合常用于客户演示。
+
+两条容易混的语义：
+
+- **`keyboard` 不管 Esc。** 想禁掉 Esc 关闭要写 `close: false`；`keyboard: false` 只关掉方向键与 Tab 焦点控制。
+- **「跳过」要显式开启。** 省略 `skip` 时气泡里没有跳过按钮；写 `skip: true` 才渲染，点击后跳过当前步骤，最后一步点击则整条流程记为 `skipped`。三种退出各自写入的状态见 3.12。
 
 ### 3.10 GuideRouteMatch
 
@@ -290,9 +295,9 @@ interface GuideProgress {
   flowKey: string
   flowVersion: number
   stepIndex: number
-  status: 'started' | 'done' | 'skipped' | 'aborted'
+  status: 'started' | 'done' | 'skipped' | 'closed'
   updatedAt: number
-  // 只有 status='done' 且 once=true 才算“再也不弹”
+  // started＝没走完（下次继续）；done／skipped／closed 都算“看过”，once=true 时不再自动弹
 }
 ```
 
@@ -458,7 +463,7 @@ guide.startFlow(flow: GuideFlow): Promise<void>   // 直接给 JSON，不经 sto
 guide.next(): Promise<void>
 guide.prev(): Promise<void>
 guide.skip(reason?: string): Promise<void>
-guide.stop(reason?: 'done' | 'skipped' | 'aborted' | 'error'): Promise<void>
+guide.stop(): void   // 主动关闭：进度记 closed；与 skip()（记 skipped）区分
 guide.destroy(): Promise<void>      // 摘掉遮罩、监听、DOM
 guide.state: GuideState             // 只读快照
 guide.getProgress(key: string): Promise<GuideProgress | null>
@@ -720,7 +725,7 @@ createBuilder({
 2. **不锁定用户**：任何「必须操作」在超时后必须给出出口（`hint` / `skip` / `abort`）。
 3. **数据异常不导致白屏**：JSON 校验失败（zod/schema）时报告错误并放弃该流程，不影响其他流程。
 4. **单页多流程冲突**：同一时刻只允许一条流程播放；新流程进入队列，等待当前流程结束。
-5. **一次性标记**：仅 `status='done'` 写入「不再自动弹出」；`skipped` 同样写入（默认行为），可通过 `resetProgress` 清除。
+5. **一次性标记**：`done`、`skipped`、`closed` 都写入「不再自动弹出」（`startOnce()` 据此跳过）；只有 `started`（中途离开页面）下次继续。要每次都展示，写 `flow.start.once = false`；要重看，调用 `resetProgress(key)`。
 
 ---
 
@@ -806,6 +811,11 @@ core 的构建产物：
 - **2026-12-01（M6b）**：适配层只做薄转发，Vue 生命周期仅用于**建立与移除监听**，不持有引导实例。理由是跨页续播必须在组件卸载后继续生效；将实例放入组件状态是该类方案最常见的失败方式。
 - **2026-12-01（M6b）**：实例按 `id` 缓存在模块级 `registry`，仅在 `disposeGuide()` 时销毁。理由是同一引导会跨多个路由，逐路由调用 `createGuide` 会产生互不共享的多份进度。
 - **2026-12-01（M6b）**：`vue` 采用 peerDependency，IIFE 形态外置。理由是打入第二份 Vue 会与宿主运行时冲突（不同副本的 `ref` 互不识别）。
+- **2026-12-02**：用户按 Esc 或用 × 关闭时，进度记为 `closed` 并视为「已看过」。理由是两种操作在用户认知里都是「不再看这条引导」，此前记为 `started` 会导致刷新后再次弹出，用户无法真正退出。
+- **2026-12-02**：渲染层用「是否由宿主主动收起」区分关闭来源，而不是依赖 driver.js 的 `onCloseClick`。理由是 Esc 由 driver.js 内部直接销毁，不经过按钮回调；只监听按钮会漏掉整条按键路径。
+- **2026-12-02**：`allow.skip` 省略时不渲染跳过按钮，只有显式写 `true` 才渲染。理由是默认给每一步加次要按钮会稀释主操作的视觉权重，而「给用户一条体面的退出路径」属于作者按场景决定的意图（参见 3.9）。
+- **2026-12-02**：`keyboard` 与 Esc 解耦，Esc 归属 `close`。理由是两者分别对应「方向键与焦点」和「关闭」两件事，合并会让禁用方向键时误伤关闭能力。
+- **2026-12-02**：构建产物的样式文件统一命名为 `taplu.css`，源文件名同步为 `taplu.css`，使 `dist/index.d.ts` 的 `import './taplu.css'` 指向真实存在的文件。理由是该导入会在未开启 `skipLibCheck` 的项目中产生「找不到模块」的类型错误。
 - **2026-12-01（M6c）**：多分支采用**步骤级 `next` 数组 + 受限条件表达式**，不引入独立的分支节点。理由是分支的判断点就在某个步骤结束后，独立节点会让「讲什么」与「往哪走」分离；受限表达式可穷举测试，且不执行宿主脚本。
 - **2026-12-01（M6c）**：条件解析失败按 `false` 处理，不抛异常。理由是引导属于增强层，一条写错的条件不应中断整条流程。
 - **2026-12-01（M6c）**：上下文由宿主注入（`context` 选项与 `setContext()`），内核不读取任何全局状态。理由与路由注入一致：内核无法知道宿主的账号、套餐或权限模型。

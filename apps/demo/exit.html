@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>退出方式 · TapLu（踏路）</title>
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="../../packages/core/dist/taplu.css" />
+<link rel="stylesheet" href="./exit.css" />
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./index.html">
+    <span class="mark">踏</span>
+    <span class="brand-text">TapLu<span class="brand-sub">踏路</span></span>
+  </a>
+  <nav class="top-nav">
+    <a href="./index.html">首页</a>
+    <a href="./docs.html">文档</a>
+    <a href="./exit.html" class="on">退出方式</a>
+    <a href="./builder.html">配置台</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <h1>退出方式与「只教一次」</h1>
+  <p class="lead">
+    这条引导只用 <code>startOnce()</code> 展示一次。三种退出方式的结果如下：
+  </p>
+
+  <table class="matrix">
+    <thead>
+      <tr><th>操作</th><th>进度状态</th><th>刷新后是否再弹</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>走完最后一步</td><td><code>done</code></td><td>不再展示</td></tr>
+      <tr><td>点气泡右上角 ×</td><td><code>closed</code></td><td>不再展示</td></tr>
+      <tr><td>按 ESC</td><td><code>closed</code></td><td>不再展示</td></tr>
+      <tr><td>点「跳过这条」</td><td><code>skipped</code></td><td>不再展示</td></tr>
+      <tr><td>直接离开页面</td><td><code>started</code></td><td>下次接着教</td></tr>
+    </tbody>
+  </table>
+
+  <section class="card">
+    <h2>被引导的页面</h2>
+    <div class="steps-bar">
+      <span class="st on">1 上传</span>
+      <span class="st">2 设置</span>
+      <span class="st">3 发布</span>
+    </div>
+    <div class="drop" id="upload" data-guide="upload">
+      <b>点击或拖拽 Excel 到这里</b>
+      <span>支持 .xls / .xlsx / .csv</span>
+    </div>
+    <div class="row">
+      <button class="btn" id="settings" data-guide="settings">下一步：设置查询</button>
+      <button class="btn primary" id="publish" data-guide="publish">发布</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>运行状态</h2>
+    <dl class="kv">
+      <dt>是否在展示</dt><dd id="st-active">—</dd>
+      <dt>当前步骤</dt><dd id="st-step">—</dd>
+      <dt>进度状态</dt><dd id="st-status">—</dd>
+    </dl>
+    <div class="actions">
+      <button class="btn" id="btn-start">重新展示</button>
+      <button class="btn" id="btn-reset">清掉记录（当新用户）</button>
+    </div>
+    <h3>事件</h3>
+    <pre id="log" class="log"></pre>
+  </section>
+
+  <p class="foot-note">
+    想「每次进入都展示」：把流程的 <code>start.once</code> 写成 <code>false</code>。
+    想「关闭后仍要再展示」：不要用 <code>startOnce()</code>，直接用 <code>start()</code>。
+  </p>
+</main>
+
+<script src="../../packages/core/dist/taplu.iife.js"></script>
+<script src="./exit.js"></script>
+</body>
+</html>

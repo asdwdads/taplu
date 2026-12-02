@@ -91,11 +91,41 @@ function injectBlocks(popover: PopoverDOM, blocks: ContentBlock[] | undefined, a
   }
 }
 
+/** 在气泡底部左侧插入「跳过」按钮；driver.js 的 showButtons 只支持上一步/下一步/关闭 */
+function injectSkip(popover: PopoverDOM, text: string, onClick: () => void): void {
+  popover.wrapper.querySelector('.taplu-skip')?.remove()
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = 'taplu-skip'
+  button.textContent = text
+  button.addEventListener('click', (event) => {
+    event.preventDefault()
+    onClick()
+  })
+  const footer = popover.footer
+  if (footer?.parentElement) footer.parentElement.insertBefore(button, footer)
+  else popover.wrapper.appendChild(button)
+}
+
 export function driverRenderer(options: DriverRendererOptions = {}): GuideRenderer {
   const allowHtml = options.allowHtml === true
   let instance: Driver | null = null
   let current: ResolvedStep | null = null
   let context: ShowContext | null = null
+  /** 宿主主动 hide/destroy 期间置真，用来区分「用户关闭」与「我们自己收掉」 */
+  let disposing = false
+  /** onClose 回调里会再次走到 hide()，用它挡住同一次关闭的重复通知 */
+  let notifying = false
+
+  function notifyUserClose(target: ShowContext): void {
+    if (notifying) return
+    notifying = true
+    try {
+      target.onClose()
+    } finally {
+      notifying = false
+    }
+  }
 
   function theme(): GuideTheme {
     return { ...options.theme, ...context?.theme }
@@ -155,7 +185,12 @@ export function driverRenderer(options: DriverRendererOptions = {}): GuideRender
       onNextClick: () => context?.onNext(),
       onPrevClick: () => context?.onPrev(),
       onCloseClick: () => context?.onClose(),
-      onPopoverRender: (popoverDom) => injectBlocks(popoverDom, content.blocks, allowHtml),
+      onPopoverRender: (popoverDom) => {
+        injectBlocks(popoverDom, content.blocks, allowHtml)
+        if (permissions.skip === true) {
+          injectSkip(popoverDom, step.skipBtnText ?? '跳过', () => context?.onSkip())
+        }
+      },
     }
 
     return {
@@ -196,8 +231,13 @@ export function driverRenderer(options: DriverRendererOptions = {}): GuideRender
         overlayClickBehavior: 'none',
         showButtons: [],
         onInteraction: (_element, _step, opts) => handleInteraction(opts.region),
+        // ESC 由 driver.js 内部直接销毁，不经过 onCloseClick；× 按钮会同时触发两者。
+        // 因此这里按「是否我们自己收掉的」判断，避免漏通知又不重复通知。
         onDestroyed: () => {
+          const target = context
+          const userClosed = !disposing && current !== null
           current = null
+          if (userClosed && target) notifyUserClose(target)
         },
       }
 
@@ -206,12 +246,23 @@ export function driverRenderer(options: DriverRendererOptions = {}): GuideRender
     },
 
     hide(): void {
-      if (instance?.isActive()) instance.destroy()
+      disposing = true
+      try {
+        if (instance?.isActive()) instance.destroy()
+      } finally {
+        disposing = false
+      }
       current = null
+      context = null
     },
 
     destroy(): void {
-      if (instance?.isActive()) instance.destroy()
+      disposing = true
+      try {
+        if (instance?.isActive()) instance.destroy()
+      } finally {
+        disposing = false
+      }
       instance = null
       current = null
       context = null
