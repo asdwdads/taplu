@@ -77,7 +77,7 @@ import { useGuide } from '@liuqinhang/vue'
 | 包 | 版本 | 用途 |
 | --- | --- | --- |
 | `@liuqinhang/taplu` | 0.1.0-dev.7 | 播放内核 |
-| `@liuqinhang/builder` | 0.1.0-dev.7 | 可视化配置台（点元素生成步骤） |
+| `@liuqinhang/builder` | 0.1.0-dev.10 | 可视化配置台（点元素生成步骤） |
 | `@liuqinhang/vue` | 0.1.0-dev.7 | Vue 3 适配层 |
 
 ## 四、两个接入时容易踩的点
@@ -108,8 +108,8 @@ CDN 路径的实测截图见 `docs/assets/cdn-smoke-1201-1845.png`：该页的�
 点元素的先后顺序就是步骤顺序，草稿自动存在浏览器本机，刷新不丢；填完点「导出 JSON」拿走。
 
 ```html
-<link rel="stylesheet" href="https://unpkg.com/@liuqinhang/builder@0.1.0-dev.7/dist/builder.css">
-<script src="https://unpkg.com/@liuqinhang/builder@0.1.0-dev.7/dist/builder.iife.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/@liuqinhang/builder@0.1.0-dev.10/dist/builder.css">
+<script src="https://unpkg.com/@liuqinhang/builder@0.1.0-dev.10/dist/builder.iife.js"></script>
 <script>
   TapLuBuilder.createBuilder({ name: '发布一条查询', key: 'publish-query' });
 </script>

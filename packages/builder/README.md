@@ -12,8 +12,8 @@ TapLu 的可视化配置台：挂在**被引导的页面上**，点一下元素�
 ## 通过 CDN 挂到任意页面
 
 ```html
-<link rel="stylesheet" href="https://unpkg.com/@liuqinhang/builder@0.1.0-dev.7/dist/builder.css">
-<script src="https://unpkg.com/@liuqinhang/builder@0.1.0-dev.7/dist/builder.iife.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/@liuqinhang/builder@0.1.0-dev.10/dist/builder.css">
+<script src="https://unpkg.com/@liuqinhang/builder@0.1.0-dev.10/dist/builder.iife.js"></script>
 <script>
   TapLuBuilder.createBuilder({ name: '发布一条查询', key: 'publish-query' });
 </script>

@@ -1,6 +1,6 @@
 {
   "name": "@liuqinhang/builder",
-  "version": "0.1.0-dev.7",
+  "version": "0.1.0-dev.10",
   "description": "TapLu 配置台：在页面上点元素、填文案、导出引导 JSON",
   "type": "module",
   "license": "Apache-2.0",
