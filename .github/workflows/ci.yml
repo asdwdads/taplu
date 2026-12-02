@@ -30,6 +30,11 @@ jobs:
       - name: 代码风格
         run: node node_modules/eslint/bin/eslint.js .
 
+      # 先构建：builder 与 vue 通过工作区链接引用 @liuqinhang/taplu，
+      # 其类型入口是 packages/core/dist/index.d.ts。不先出产物，类型检查与单测都解析不到该模块。
+      - name: 构建三包
+        run: pnpm build
+
       - name: 类型检查
         run: |
           node node_modules/typescript/bin/tsc -p packages/core/tsconfig.json --noEmit
@@ -38,10 +43,6 @@ jobs:
 
       - name: 单元测试
         run: node node_modules/vitest/vitest.mjs run
-
-      - name: 构建三包
-        run: |
-          pnpm build
 
       - name: 校验产物（IIFE 无模块语法、全局变量可用、无测试声明文件）
         run: node scripts/verify-iife.mjs
