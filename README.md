@@ -37,9 +37,9 @@ TapLu 是页面内交互式引导的运行时。将操作顺序写成一份 JSON
 
 TapLu 不包含平台侧组件：没有后台、数据库、账号体系，也不需要 Docker。引导配置的来源由接入方决定：随包提供的 `memoryStore(flow)`，或自建接口的 `httpStore('/api/guides')`。
 
-**已发布：`@liuqinhang/taplu@0.1.0-dev.5`（预发布，`latest` 与 `next` 同指）。** 引入方式见 [docs/13-接入-CDN与npm.md](docs/13-接入-CDN与npm.md)。
+**已发布：`@liuqinhang/taplu@0.1.0-dev.6`（预发布，`latest` 与 `next` 同指）。** 引入方式见 [docs/13-接入-CDN与npm.md](docs/13-接入-CDN与npm.md)。
 
-**当前状态：M4（可视化配置台）、M4b（锚点健康度排行）、M5（演示站与文档）、M6a（跨页编辑与 iframe 预览）、M6b（Vue 适配层）、M6c（步骤级分支与 React 示例）、M7a（只教一次）、M7b（参考后端）已跑通。** 契约见 [docs/01-契约-数据模型与API.md](docs/01-契约-数据模型与API.md)，中文用词基准见 [docs/00-术语表.md](docs/00-术语表.md)，验收记录见 [docs/02-验收-M1内核.md](docs/02-验收-M1内核.md)、[docs/03-验收-M2跨页.md](docs/03-验收-M2跨页.md)、[docs/04-验收-M3拾取器.md](docs/04-验收-M3拾取器.md)、[docs/05-验收-M4配置台.md](docs/05-验收-M4配置台.md)、[docs/06-验收-M4b锚点健康度.md](docs/06-验收-M4b锚点健康度.md)、[docs/07-验收-M5门面.md](docs/07-验收-M5门面.md)、[docs/08-验收-M6跨页与iframe.md](docs/08-验收-M6跨页与iframe.md)、[docs/09-验收-M6b-Vue适配层.md](docs/09-验收-M6b-Vue适配层.md)、[docs/10-验收-M7a只教一次.md](docs/10-验收-M7a只教一次.md)、[docs/11-验收-M7b参考后端.md](docs/11-验收-M7b参考后端.md)、[docs/12-验收-M6c分支与React示例.md](docs/12-验收-M6c分支与React示例.md)。当前能力：一份 JSON 加一个 `<script>` 即可在真实页面上高亮元素、显示说明、要求用户完成指定操作后才进入下一步，并在元素改版时沿候选链降级；一条引导走完可以在**下一页接着放**（`sessionStorage` 便签，30 分钟窗口）；写教程时不用手写选择器，`pickElement()` 点一下元素就把候选链采回来；配置台 `@liuqinhang/builder` 往页面里挂一个浮动抽屉，拾取 → 填文案 → 立即预览 → 导出或粘贴导入，草稿存在本机；面板里能直接写「走完之后接着教下一页」（flow key + 路径 + 是否带上状态），跨页不再需要手改 JSON；预览走过的每一步都会记下「第几顺位命中」，面板里的**锚点健康度**把「首选已失效、只靠兜底撑着」的步骤排到最前面。对被引导页面位于**同源 iframe** 内的场景，配置台会向 iframe 注入播放器，使遮罩渲染在所在文档中，配置与预览均可用。0.1.0 之前请勿用于生产环境。 包已发布到 npm：`@liuqinhang/taplu`、`@liuqinhang/builder`、`@liuqinhang/vue`（均为 0.1.0-dev.5），可直接用 unpkg 引入试用；步骤配置可挂配置台点元素生成，不必手写 JSON。`0.1.0` 正式版尚未发布。
+**当前状态：M4（可视化配置台）、M4b（锚点健康度排行）、M5（演示站与文档）、M6a（跨页编辑与 iframe 预览）、M6b（Vue 适配层）、M6c（步骤级分支与 React 示例）、M7a（只教一次）、M7b（参考后端）已跑通。** 契约见 [docs/01-契约-数据模型与API.md](docs/01-契约-数据模型与API.md)，中文用词基准见 [docs/00-术语表.md](docs/00-术语表.md)，验收记录见 [docs/02-验收-M1内核.md](docs/02-验收-M1内核.md)、[docs/03-验收-M2跨页.md](docs/03-验收-M2跨页.md)、[docs/04-验收-M3拾取器.md](docs/04-验收-M3拾取器.md)、[docs/05-验收-M4配置台.md](docs/05-验收-M4配置台.md)、[docs/06-验收-M4b锚点健康度.md](docs/06-验收-M4b锚点健康度.md)、[docs/07-验收-M5门面.md](docs/07-验收-M5门面.md)、[docs/08-验收-M6跨页与iframe.md](docs/08-验收-M6跨页与iframe.md)、[docs/09-验收-M6b-Vue适配层.md](docs/09-验收-M6b-Vue适配层.md)、[docs/10-验收-M7a只教一次.md](docs/10-验收-M7a只教一次.md)、[docs/11-验收-M7b参考后端.md](docs/11-验收-M7b参考后端.md)、[docs/12-验收-M6c分支与React示例.md](docs/12-验收-M6c分支与React示例.md)。当前能力：一份 JSON 加一个 `<script>` 即可在真实页面上高亮元素、显示说明、要求用户完成指定操作后才进入下一步，并在元素改版时沿候选链降级；一条引导走完可以在**下一页接着放**（`sessionStorage` 便签，30 分钟窗口）；写教程时不用手写选择器，`pickElement()` 点一下元素就把候选链采回来；配置台 `@liuqinhang/builder` 往页面里挂一个浮动抽屉，拾取 → 填文案 → 立即预览 → 导出或粘贴导入，草稿存在本机；面板里能直接写「走完之后接着教下一页」（flow key + 路径 + 是否带上状态），跨页不再需要手改 JSON；预览走过的每一步都会记下「第几顺位命中」，面板里的**锚点健康度**把「首选已失效、只靠兜底撑着」的步骤排到最前面。对被引导页面位于**同源 iframe** 内的场景，配置台会向 iframe 注入播放器，使遮罩渲染在所在文档中，配置与预览均可用。0.1.0 之前请勿用于生产环境。 包已发布到 npm：`@liuqinhang/taplu`、`@liuqinhang/builder`、`@liuqinhang/vue`（均为 0.1.0-dev.6），可直接用 unpkg 引入试用；步骤配置可挂配置台点元素生成，不必手写 JSON。`0.1.0` 正式版尚未发布。
 
 想直接看效果：`node scripts/dev-server.mjs`，打开 `http://127.0.0.1:4173/apps/demo/` —— 门面页、一条真的跨页引导（`apps/demo/tour/create.html` → `settings.html`）、配置台（`apps/demo/builder.html`）、iframe 里的配置与预览（`apps/demo/builder-frame.html`）、Vue 示例（`apps/demo-vue/`）、React 示例（`apps/demo-react/`，含分支）、只教一次（`apps/demo/once.html`）、退出方式（`apps/demo/exit.html`）、服务端记录（`apps/demo/server.html`，需先跑 `node apps/store-server/server.mjs`）、文档（`apps/demo/docs.html`）都在那里。
 
@@ -256,9 +256,7 @@ if (picked) {
 ### 不想手写 JSON：挂上配置台
 
 ```html
-<link rel="stylesheet" href="https://unpkg.com/@liuqinhang/taplu/dist/taplu.css" />
 <link rel="stylesheet" href="https://unpkg.com/@liuqinhang/builder/dist/builder.css" />
-<script src="https://unpkg.com/@liuqinhang/taplu/dist/taplu.iife.js"></script>
 <script src="https://unpkg.com/@liuqinhang/builder/dist/builder.iife.js"></script>
 <script>
   // 页面右侧会多出一个抽屉：拾取元素 → 填文案 → 预览 → 导出 JSON
@@ -266,6 +264,9 @@ if (picked) {
   builder.on('pick', ({ index, target }) => console.log('第', index + 1, '步', target.candidates[0]))
 </script>
 ```
+
+`builder.iife.js` 自带内核，一个脚本即可，不存在脚本顺序问题；漏引 `builder.css` 时会按脚本同目录自动补上。
+排查「抽屉没出现」时加 `debug: true`，控制台会打印挂载尺寸；宽度为 0 说明样式没进来或挂载点被隐藏。
 
 配置台是**注入页面的浮动抽屉**，不是 iframe 后台：driver.js 只能在自身所在的
 文档内渲染遮罩。若被引导页面位于 iframe 内，将 `frame` 传给配置台，它会向 iframe

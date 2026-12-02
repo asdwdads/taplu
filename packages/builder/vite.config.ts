@@ -1,10 +1,11 @@
 import { defineConfig } from 'vite'
 
 /**
- * 配置台同样出三产物，但把 `taplu` 标成 external：
- *   - ESM / CJS：宿主项目里由打包器解析到同一个 taplu 实例，不会出现两份内核；
- *   - IIFE：外部化为全局 `TapLu`，所以页面里必须先引 taplu.iife.js。
- * 这样做的代价是 IIFE 多一条前置依赖，换来的是「永远不会因为两份 driver.js 打架」。
+ * 配置台的 ESM / CJS 产物：把内核标成 external，由宿主打包器解析到同一个 taplu 实例，
+ * 避免出现两份内核与两套 driver.js。
+ *
+ * IIFE 产物不走这里，见 vite.iife.config.ts —— 那份把内核一起打进来，
+ * 使「一个 <script> 就能用」成立，不依赖脚本顺序。
  */
 export default defineConfig({
   build: {
@@ -14,9 +15,8 @@ export default defineConfig({
     lib: {
       entry: 'src/index.ts',
       name: 'TapLuBuilder',
-      formats: ['es', 'cjs', 'iife'],
-      fileName: (format) =>
-        format === 'es' ? 'builder.mjs' : format === 'cjs' ? 'builder.cjs' : 'builder.iife.js',
+      formats: ['es', 'cjs'],
+      fileName: (format) => (format === 'es' ? 'builder.mjs' : 'builder.cjs'),
       cssFileName: 'builder',
     },
     rollupOptions: {

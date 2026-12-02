@@ -34,6 +34,59 @@ import { createPanel, type PanelCore } from './panel'
  * 三件事：维护草稿、将草稿渲染为面板、将草稿导出为 `GuideFlow`。
  * 因此配置台不引入第二套解析逻辑：选取生成的步骤与运行时使用同一组候选选择器。
  */
+/** 本脚本自身的地址：IIFE 下据此推导同目录的 builder.css，避免样式漏引导致抽屉隐形 */
+const SELF_SRC = (() => {
+  if (typeof document === 'undefined') return ''
+  const current = document.currentScript as HTMLScriptElement | null
+  return current?.src ?? ''
+})()
+
+/**
+ * 样式自愈：宿主只引了 builder.iife.js 却忘了 builder.css 时，抽屉会以无样式状态出现
+ * （固定定位、层级、宽度都失效，看起来像“没有出现”）。这里按脚本同目录补一条 link。
+ */
+function ensureStyles(): void {
+  if (typeof document === 'undefined') return
+  const linked = Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')).some(
+    (link) => /builder(\.min)?\.css(\?|$)/.test(link.href),
+  )
+  if (linked) return
+  const href = SELF_SRC ? SELF_SRC.replace(/builder(\.min)?\.iife\.js.*$/, 'builder.css') : ''
+  if (!href || href === SELF_SRC) {
+    console.warn(
+      '[TapLu builder] 未检测到 builder.css：抽屉缺少定位与层级样式，可能与页面内容重叠或不可见。' +
+        '请引入 @liuqinhang/builder/style.css（IIFE 用同目录的 builder.css）。',
+    )
+    return
+  }
+  const link = document.createElement('link')
+  link.rel = 'stylesheet'
+  link.href = href
+  link.dataset.tapluBuilder = ''
+  document.head.append(link)
+}
+
+/** 挂载后确认抽屉真的占位；为 0 说明样式或父容器把它藏起来了，直接说清原因 */
+function warnIfInvisible(root: HTMLElement, options: BuilderOptions): void {
+  if (typeof window === 'undefined') return
+  window.requestAnimationFrame(() => {
+    const rect = root.getBoundingClientRect()
+    if (rect.width > 0 && rect.height > 0) {
+      if (options.debug) {
+        console.info(
+          `[TapLu builder] 配置台已挂载：右侧 ${Math.round(rect.width)}×${Math.round(rect.height)}，` +
+            '按「拾取锚点」后到页面上点元素即可生成步骤。',
+        )
+      }
+      return
+    }
+    console.warn(
+      '[TapLu builder] 抽屉已插入但尺寸为 0：常见原因是未引入 builder.css、挂载点 display:none，' +
+        '或父容器 overflow 裁掉了固定定位。请对 document.querySelector(".taplu-builder") 检查计算样式。',
+    )
+  })
+}
+
 export interface BuilderOptions {
   /** 面板挂载到哪个元素内，缺省挂载到 body（固定右侧抽屉） */
   mount?: Element | string | null
@@ -59,6 +112,8 @@ export interface BuilderOptions {
   flow?: GuideFlow | null
   /** 导出回调：收到最终 JSON，可自行保存到服务端 */
   onExport?: (flow: GuideFlow) => void
+  /** 在控制台输出挂载结果，排查“看不到抽屉”时打开 */
+  debug?: boolean
 }
 
 export type BuilderEvent = 'change' | 'export' | 'pick' | 'preview' | 'error'
@@ -193,6 +248,13 @@ function guessPlayerUrl(): string | null {
 }
 
 export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
+  // 内核缺失时给出可执行的判断：IIFE 看脚本顺序，npm 看依赖是否装齐
+  if (typeof createGuide !== 'function') {
+    throw new Error(
+      'TapLu builder: 未找到播放内核。' +
+        'IIFE 场景请先引 taplu.iife.js、再引 builder.iife.js；npm 场景请安装 @liuqinhang/taplu。',
+    )
+  }
   const storageKey = options.storageKey === undefined ? DEFAULT_STORAGE_KEY : options.storageKey
   const stored = readStorage(storageKey)
   let draft: BuilderDraft
@@ -512,9 +574,11 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
     },
   }
 
+  ensureStyles()
   const parent = resolveMount(options.mount)
   parent.append(panel.root)
   panel.refresh()
+  warnIfInvisible(panel.root, options)
 
   return builder
 }

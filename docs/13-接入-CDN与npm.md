@@ -8,8 +8,8 @@
 | 项目 | 值 |
 | --- | --- |
 | 包名 | `@liuqinhang/taplu` |
-| 版本 | `0.1.0-dev.5`（预发布） |
-| 标签 | `next` 与 `latest` 都指向 `0.1.0-dev.5` |
+| 版本 | `0.1.0-dev.6`（预发布） |
+| 标签 | `next` 与 `latest` 都指向 `0.1.0-dev.6` |
 | 许可 | Apache-2.0 |
 | 产物 | `dist/taplu.iife.js`（全局变量 `TapLu`）、`dist/taplu.mjs`、`dist/taplu.cjs`、`dist/taplu.css`、`dist/index.d.ts` |
 
@@ -19,10 +19,10 @@
 ## 二、CDN 引入（HTML 模板直接用）
 
 ```html
-<link rel="stylesheet" href="https://unpkg.com/@liuqinhang/taplu@0.1.0-dev.5/dist/taplu.css"
+<link rel="stylesheet" href="https://unpkg.com/@liuqinhang/taplu@0.1.0-dev.6/dist/taplu.css"
       integrity="sha384-b+fULtkUVOJhSddbFG/q506WECyl+z/1I3z2wDTV+/MI45b55fxdv3mneIjY2mni" crossorigin="anonymous">
-<script src="https://unpkg.com/@liuqinhang/taplu@0.1.0-dev.5/dist/taplu.iife.js"
-        integrity="sha384-WhwKQjoCm26FHS+Vvu5II7qgzlSyhZULkwObWum+uoFxGvTwv5POhLqQE/vWKcE5" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@liuqinhang/taplu@0.1.0-dev.6/dist/taplu.iife.js"
+        integrity="sha384-N0YMVHhJ+IstnkLo4j2iYOcUg6DM8imvg+vA4+D+g9jXRPAuhUPfHmEa64RGlnAr" crossorigin="anonymous"></script>
 ```
 
 加载后通过全局变量 `TapLu` 使用：
@@ -49,7 +49,7 @@ const guide = TapLu.createGuide({
 guide.start('publish-query');
 ```
 
-固定版本号是刻意的：`@0.1.0-dev.5` 之后的 CDN 内容不会随之变化，配合 `integrity` 校验可避免上游更新导致页面行为漂移。升级时同时改版本号与 `integrity`。
+固定版本号是刻意的：`@0.1.0-dev.6` 之后的 CDN 内容不会随之变化，配合 `integrity` 校验可避免上游更新导致页面行为漂移。升级时同时改版本号与 `integrity`。
 
 ## 三、npm 引入
 
@@ -76,9 +76,9 @@ import { useGuide } from '@liuqinhang/vue'
 
 | 包 | 版本 | 用途 |
 | --- | --- | --- |
-| `@liuqinhang/taplu` | 0.1.0-dev.5 | 播放内核 |
-| `@liuqinhang/builder` | 0.1.0-dev.5 | 可视化配置台（点元素生成步骤） |
-| `@liuqinhang/vue` | 0.1.0-dev.5 | Vue 3 适配层 |
+| `@liuqinhang/taplu` | 0.1.0-dev.6 | 播放内核 |
+| `@liuqinhang/builder` | 0.1.0-dev.6 | 可视化配置台（点元素生成步骤） |
+| `@liuqinhang/vue` | 0.1.0-dev.6 | Vue 3 适配层 |
 
 ## 四、两个接入时容易踩的点
 
@@ -91,7 +91,7 @@ import { useGuide } from '@liuqinhang/vue'
 在浏览器控制台执行：
 
 ```js
-TapLu.version                 // 应输出 0.1.0-dev.5
+TapLu.version                 // 应输出 0.1.0-dev.6
 typeof TapLu.createGuide      // 'function'
 ```
 
@@ -104,18 +104,19 @@ CDN 路径的实测截图见 `docs/assets/cdn-smoke-1201-1845.png`：该页的�
 
 ### 方式一：把配置台挂到页面上（零代码）
 
-在被引导的页面里加四个标签，右侧会出现抽屉：「拾取锚点」→ 点页面上任意元素 → 填标题与正文。
+在被引导的页面里加三个标签，右侧会出现抽屉：「拾取锚点」→ 点页面上任意元素 → 填标题与正文。
 点元素的先后顺序就是步骤顺序，草稿自动存在浏览器本机，刷新不丢；填完点「导出 JSON」拿走。
 
 ```html
-<link rel="stylesheet" href="https://unpkg.com/@liuqinhang/taplu@0.1.0-dev.5/dist/taplu.css">
-<link rel="stylesheet" href="https://unpkg.com/@liuqinhang/builder@0.1.0-dev.5/dist/builder.css">
-<script src="https://unpkg.com/@liuqinhang/taplu@0.1.0-dev.5/dist/taplu.iife.js"></script>
-<script src="https://unpkg.com/@liuqinhang/builder@0.1.0-dev.5/dist/builder.iife.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/@liuqinhang/builder@0.1.0-dev.6/dist/builder.css">
+<script src="https://unpkg.com/@liuqinhang/builder@0.1.0-dev.6/dist/builder.iife.js"></script>
 <script>
   TapLuBuilder.createBuilder({ name: '发布一条查询', key: 'publish-query' });
 </script>
 ```
+
+`builder.iife.js` 已自带内核，因此这里**不需要**再引 `taplu.iife.js`，也不存在脚本顺序问题。
+若页面本身还要跑引导，再单独引 `taplu.iife.js` 与 `taplu.css`，两者互不影响。
 
 实测截图见 `docs/assets/cdn-builder-1201-1900.png`：脚本与样式全部来自 unpkg，点两次元素即得两步，导出的 JSON 里每步带完整候选链。
 

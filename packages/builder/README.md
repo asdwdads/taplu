@@ -2,15 +2,18 @@
 
 TapLu 的可视化配置台：挂在**被引导的页面上**，点一下元素就把该元素采成一步，填好文案后当场预览，最后导出 JSON。
 
-它不重新实现播放内核，只做三件事：采集锚点、编辑步骤、调用内核预览。因此必须先加载 `@liuqinhang/taplu`。
+它不重新实现播放内核，只做三件事：采集锚点、编辑步骤、调用内核预览。
+
+两种接入方式的差别：
+
+- **IIFE**：`builder.iife.js` 已把内核打进来，页面只需这一个脚本，不必考虑脚本顺序；漏引 `builder.css` 时会按脚本同目录自动补一条样式。
+- **npm**：`@liuqinhang/taplu` 作为外部依赖，由宿主打包器解析到同一份内核，避免出现两套 driver.js；样式需显式 `import '@liuqinhang/builder/style.css'`。
 
 ## 通过 CDN 挂到任意页面
 
 ```html
-<link rel="stylesheet" href="https://unpkg.com/@liuqinhang/taplu@0.1.0-dev.4/dist/taplu.css">
-<link rel="stylesheet" href="https://unpkg.com/@liuqinhang/builder@0.1.0-dev.4/dist/builder.css">
-<script src="https://unpkg.com/@liuqinhang/taplu@0.1.0-dev.4/dist/taplu.iife.js"></script>
-<script src="https://unpkg.com/@liuqinhang/builder@0.1.0-dev.4/dist/builder.iife.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/@liuqinhang/builder@0.1.0-dev.6/dist/builder.css">
+<script src="https://unpkg.com/@liuqinhang/builder@0.1.0-dev.6/dist/builder.iife.js"></script>
 <script>
   TapLuBuilder.createBuilder({ name: '发布一条查询', key: 'publish-query' });
 </script>
@@ -18,6 +21,10 @@ TapLu 的可视化配置台：挂在**被引导的页面上**，点一下元素�
 
 页面右侧会出现配置台抽屉：点「拾取元素」，再点页面上任意元素，即生成一步。
 点击顺序即步骤顺序；草稿自动存在浏览器本机，刷新不丢。
+
+抽屉没出现时按顺序核对三件事：`TapLuBuilder.createBuilder()` 是否真的执行过；页面上是否只剩
+`document.querySelector('.taplu-builder')` 返回 null（脚本没加载或调用抛错）；调用时加 `debug: true`
+看控制台的挂载尺寸（宽度为 0 通常是样式没进来或挂载点被隐藏）。
 
 ## npm
 
