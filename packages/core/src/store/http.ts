@@ -1,4 +1,13 @@
-import type { GuideFlow, GuideHitReport, GuideMissReport, GuideProgress, GuideStore } from '../types'
+import type {
+  FlowStatus,
+  GuideAdminStore,
+  GuideFlow,
+  GuideFlowRecord,
+  GuideHitReport,
+  GuideMissReport,
+  GuideProgress,
+  GuideStore,
+} from '../types'
 
 export interface HttpStoreOptions {
   /** 接口根地址，例如 `/api/guides` 或 `https://cfg.example.com/taplu` */
@@ -102,6 +111,75 @@ export function createHttpStore(options: HttpStoreOptions): HttpStore {
     },
     async reportHit(report: GuideHitReport): Promise<void> {
       await postJson('/hit', report)
+    },
+  }
+}
+
+export type HttpAdminStore = GuideAdminStore
+
+/**
+ * 后台管理用存储适配器：流程的增删改查与发布状态。
+ *
+ * 与 `createHttpStore()` 分开创建，是因为播放端不需要写权限——只把播放页接进系统时，
+ * 不应因为引入管理能力而多给一份可写凭据。
+ *
+ * 约定以下端点（契约 4.3 节）：
+ *   GET    {base}/admin/flows              → { records: GuideFlowRecord[] }
+ *   PUT    {base}/admin/flows/{key}        → GuideFlowRecord | null（新建或整体覆盖）
+ *   DELETE {base}/admin/flows/{key}        → 任意 2xx 视为删除成功
+ *   POST   {base}/admin/flows/{key}/status → GuideFlowRecord | null，body `{ "status": "published" }`
+ *
+ * 与管理页的习惯一致：失败返回 null / false，不向界面抛异常，由调用方给出提示。
+ */
+export function createHttpAdminStore(options: HttpStoreOptions): HttpAdminStore {
+  const base = trimBase(options.baseUrl)
+  const doFetch: FetchLike =
+    options.fetch ??
+    ((input, init) => {
+      const globalFetch = (globalThis as { fetch?: FetchLike }).fetch
+      if (!globalFetch) return Promise.reject(new Error('当前环境没有 fetch，请通过 options.fetch 注入'))
+      return globalFetch(input, init)
+    })
+
+  function headers(json: boolean): Record<string, string> {
+    return {
+      accept: 'application/json',
+      ...(json ? { 'content-type': 'application/json' } : {}),
+      ...options.headers,
+    }
+  }
+
+  async function send<T>(method: string, path: string, body?: unknown): Promise<T | null> {
+    try {
+      const response = await doFetch(`${base}${path}`, {
+        method,
+        headers: headers(body !== undefined),
+        credentials: options.credentials ?? 'same-origin',
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      })
+      if (!response.ok) return null
+      if (response.status === 204) return null
+      const text = await response.json()
+      return (text ?? null) as T | null
+    } catch {
+      return null
+    }
+  }
+
+  return {
+    async listRecords(): Promise<GuideFlowRecord[]> {
+      const data = await send<{ records?: GuideFlowRecord[] }>('GET', '/admin/flows')
+      return data && Array.isArray(data.records) ? data.records : []
+    },
+    async saveRecord(record: GuideFlowRecord): Promise<GuideFlowRecord | null> {
+      return send<GuideFlowRecord>('PUT', `/admin/flows/${encodeURIComponent(record.key)}`, record)
+    },
+    async deleteRecord(key: string): Promise<boolean> {
+      const data = await send<{ ok?: boolean }>('DELETE', `/admin/flows/${encodeURIComponent(key)}`)
+      return Boolean(data && data.ok)
+    },
+    async setStatus(key: string, status: FlowStatus): Promise<GuideFlowRecord | null> {
+      return send<GuideFlowRecord>('POST', `/admin/flows/${encodeURIComponent(key)}/status`, { status })
     },
   }
 }

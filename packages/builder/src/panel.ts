@@ -27,6 +27,8 @@ export interface PanelCore {
   canUndo(): boolean
   canRedo(): boolean
   setMeta(patch: { key?: string; name?: string; nextFlowKey?: string; nextRoute?: string; nextCarry?: boolean }): void
+  /** 保存到宿主：由 createBuilder({ onSave }) 提供实现 */
+  save(): Promise<void>
   addCentered(): void
   exportJson(): string
   /** 生成可直接粘贴进页面的接入片段（含 CDN 标签与启动代码） */
@@ -192,6 +194,7 @@ export function createPanel(core: PanelCore): Panel {
   redoBtn.disabled = true
 
   actions.append(
+    mkAction('保存', 'save', true),
     mkAction('拾取锚点', 'pick', true),
     mkAction('居中步骤', 'add-centered'),
     mkAction('预览', 'preview'),
@@ -567,6 +570,14 @@ export function createPanel(core: PanelCore): Panel {
       case 'redo':
         core.redo()
         return
+      case 'save': {
+        const btn = opEl as HTMLButtonElement
+        btn.disabled = true
+        void core.save().finally(() => {
+          btn.disabled = false
+        })
+        return
+      }
       case 'clear':
         core.clear()
         return

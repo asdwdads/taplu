@@ -1,12 +1,18 @@
 /**
  * TapLu 参考后端：仅使用 Node 内置模块，无第三方依赖。
  *
- * 本文件提供两项功能：
- *   1. 按契约第 4 节实现 createHttpStore() 所需的六个端点（flow 配置、进度与上报）；
- *   2. 同时将仓库作为静态目录发布，使演示页与接口同源，无需配置 CORS，也无需启动第二个进程。
+ * 本文件提供三项功能：
+ *   1. 按契约第 4 节实现 createHttpStore() 所需的六个端点（流程读取、进度与上报）；
+ *   2. 实现 createHttpAdminStore() 所需的四个端点（流程的增删改查与发布状态），
+ *      供后台管理页保存、发布、删除引导；
+ *   3. 同时将仓库作为静态目录发布，使演示页与接口同源，无需配置 CORS。
  *
- * 该实现不适用于生产环境：进度仅按「请求头 x-taplu-user 或 ?user=」隔离，没有鉴权。
- * 其用途是说明后端应实现的接口形态；替换为其他框架时，只需实现同一组端点。
+ * 流程按「记录」管理：一条记录 = 配置本体 + 草稿/发布状态。
+ * 播放端只读 published；后台管理页能看到全部，包括草稿。
+ *
+ * 该实现不适用于生产环境：进度仅按「请求头 x-taplu-user 或 ?user=」隔离，
+ * 管理端点没有鉴权。其用途是说明后端应实现的接口形态，替换为其他框架时
+ * 只需实现同一组端点。
  *
  *   node apps/store-server/server.mjs        # 缺省 4180
  *   PORT=4300 node apps/store-server/server.mjs
@@ -18,11 +24,12 @@ import { fileURLToPath } from 'node:url'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(HERE, '../..')
-const FLOW_DIR = join(HERE, 'flows')
+const SEED_DIR = join(HERE, 'flows')
 const DATA_DIR = join(HERE, 'data')
 const DATA_FILE = join(DATA_DIR, 'store.json')
 const API = '/api/guides'
 const PORT = Number(process.env.PORT ?? 4180)
+const MAX_REPORTS = 500
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -38,40 +45,50 @@ const MIME = {
   '.woff2': 'font/woff2',
 }
 
-/** flow 配置：启动时读入内存；修改文件后需重启（参考实现不实现热加载） */
-const flows = new Map()
+/**
+ * 全部数据落在一个 JSON 文件里：
+ *   records  —— 流程记录，key → { key, flow, status, createdAt, updatedAt }
+ *   progress —— 按「用户|流程」存的进度
+ *   misses / hits —— 锚点解析失败与命中顺位，供配置台看健康度
+ */
+const db = { records: {}, progress: {}, misses: [], hits: [] }
 
-/** 进度与上报：按用户分别存储，持久化为一个 JSON 文件，重启后不丢失 */
-let db = { progress: {}, misses: [], hits: [] }
-const MAX_REPORTS = 500
-
-async function loadFlows() {
-  let entries = []
+/** 首次启动时用 flows/ 目录里的 JSON 作为种子（状态为 published）；已有记录则不覆盖 */
+async function seedFlows() {
+  if (Object.keys(db.records).length > 0) {
+    console.log(`[taplu-api] 已有 ${Object.keys(db.records).length} 条流程记录，跳过种子导入`)
+    return
+  }
+  let names = []
   try {
-    entries = await readdir(FLOW_DIR)
+    names = await readdir(SEED_DIR)
   } catch {
     return
   }
-  for (const name of entries) {
+  const now = Date.now()
+  for (const name of names) {
     if (!name.endsWith('.json')) continue
     try {
-      const flow = JSON.parse(await readFile(join(FLOW_DIR, name), 'utf8'))
-      if (flow && typeof flow.key === 'string') flows.set(flow.key, flow)
+      const flow = JSON.parse(await readFile(join(SEED_DIR, name), 'utf8'))
+      if (!flow || typeof flow.key !== 'string') continue
+      db.records[flow.key] = { key: flow.key, flow, status: 'published', createdAt: now, updatedAt: now }
     } catch (error) {
       console.warn(`[taplu-api] 跳过 ${name}：${error.message}`)
     }
   }
-  console.log(`[taplu-api] 载入 ${flows.size} 条引导：${[...flows.keys()].join(', ') || '（无）'}`)
+  if (Object.keys(db.records).length > 0) {
+    await persist()
+    console.log(`[taplu-api] 种子导入 ${Object.keys(db.records).length} 条流程：${Object.keys(db.records).join(', ')}`)
+  }
 }
 
 async function loadDb() {
   try {
     const parsed = JSON.parse(await readFile(DATA_FILE, 'utf8'))
-    db = {
-      progress: parsed.progress && typeof parsed.progress === 'object' ? parsed.progress : {},
-      misses: Array.isArray(parsed.misses) ? parsed.misses : [],
-      hits: Array.isArray(parsed.hits) ? parsed.hits : [],
-    }
+    db.records = parsed.records && typeof parsed.records === 'object' ? parsed.records : {}
+    db.progress = parsed.progress && typeof parsed.progress === 'object' ? parsed.progress : {}
+    db.misses = Array.isArray(parsed.misses) ? parsed.misses : []
+    db.hits = Array.isArray(parsed.hits) ? parsed.hits : []
   } catch {
     // 首次运行时尚无此文件，属正常情况
   }
@@ -129,6 +146,27 @@ function keyOf(progress) {
   return `${user}|${flowKey}`
 }
 
+/** 播放端可见的流程：只有 published */
+function publishedFlows() {
+  return Object.values(db.records)
+    .filter((record) => record && record.status === 'published' && record.flow)
+    .map((record) => record.flow)
+}
+
+function saveRecord(key, flow, statusFallback) {
+  const now = Date.now()
+  const previous = db.records[key]
+  const record = {
+    key,
+    flow,
+    status: previous?.status ?? statusFallback,
+    createdAt: previous?.createdAt ?? now,
+    updatedAt: now,
+  }
+  db.records[key] = record
+  return record
+}
+
 async function handleApi(req, res, url) {
   const user = userOf(req, url)
   const rest = url.pathname.slice(API.length).replace(/^\/+/, '')
@@ -137,7 +175,7 @@ async function handleApi(req, res, url) {
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
       'access-control-allow-origin': '*',
-      'access-control-allow-methods': 'GET,POST,DELETE,OPTIONS',
+      'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS',
       'access-control-allow-headers': 'content-type,x-taplu-user',
       'access-control-max-age': '600',
     })
@@ -145,17 +183,82 @@ async function handleApi(req, res, url) {
     return
   }
 
-  // GET /flows  →  { flows: [...] }（?page= 仅作过滤演示，参考实现返回全部）
+  /* ── 播放端：只读已发布的流程 ─────────────────────────── */
+
+  // GET /flows  →  { flows: [...] }（?page= 与流程 meta.page 比对）
   if (req.method === 'GET' && parts[0] === 'flows' && parts.length === 1) {
     const page = url.searchParams.get('page')
-    const list = [...flows.values()].filter((flow) => !page || !flow.meta?.page || flow.meta.page === page)
+    const list = publishedFlows().filter((flow) => !page || !flow.meta?.page || flow.meta.page === page)
     return json(res, 200, { flows: list })
   }
 
-  // GET /flows/{key}  →  GuideFlow | null（不存在时返回 200 与 null：契约允许，同时保持浏览器控制台简洁）
+  // GET /flows/{key}  →  GuideFlow | null（草稿或不存在都返回 null，播放端行为一致）
   if (req.method === 'GET' && parts[0] === 'flows' && parts.length === 2) {
-    return json(res, 200, flows.get(decodeURIComponent(parts[1])) ?? null)
+    const record = db.records[decodeURIComponent(parts[1])]
+    return json(res, 200, record && record.status === 'published' ? record.flow : null)
   }
+
+  /* ── 管理端：流程记录的增删改查与发布状态 ─────────────── */
+
+  // GET /admin/flows  →  { records: [...] }（含草稿）
+  if (req.method === 'GET' && parts[0] === 'admin' && parts[1] === 'flows' && parts.length === 2) {
+    const records = Object.values(db.records).sort((a, b) => b.updatedAt - a.updatedAt)
+    return json(res, 200, { records })
+  }
+
+  // PUT /admin/flows/{key}  →  记录；body `{ flow, status? }`
+  if (req.method === 'PUT' && parts[0] === 'admin' && parts[1] === 'flows' && parts.length === 3) {
+    const key = decodeURIComponent(parts[2])
+    let body
+    try {
+      body = await readBody(req)
+    } catch (error) {
+      return json(res, 400, { error: 'bad_body', message: error.message })
+    }
+    const flow = body?.flow
+    if (!flow || typeof flow !== 'object' || !Array.isArray(flow.steps)) {
+      return json(res, 400, { error: 'flow_required', message: '请求体需要包含完整的流程对象' })
+    }
+    if (flow.key !== key) {
+      return json(res, 400, { error: 'key_mismatch', message: `流程 key（${flow.key}）与地址中的 key（${key}）不一致` })
+    }
+    const wanted = body.status === 'published' || body.status === 'draft' ? body.status : 'draft'
+    const record = saveRecord(key, flow, wanted)
+    if (body.status === 'published' || body.status === 'draft') record.status = body.status
+    await persist()
+    return json(res, 200, record)
+  }
+
+  // DELETE /admin/flows/{key}  →  { ok: true }
+  if (req.method === 'DELETE' && parts[0] === 'admin' && parts[1] === 'flows' && parts.length === 3) {
+    const key = decodeURIComponent(parts[2])
+    const existed = Boolean(db.records[key])
+    delete db.records[key]
+    if (existed) await persist()
+    return json(res, 200, { ok: existed })
+  }
+
+  // POST /admin/flows/{key}/status  →  记录；body `{ status: 'draft' | 'published' }`
+  if (req.method === 'POST' && parts[0] === 'admin' && parts[1] === 'flows' && parts[3] === 'status') {
+    const key = decodeURIComponent(parts[2])
+    const record = db.records[key]
+    if (!record) return json(res, 404, { error: 'not_found', key })
+    let body
+    try {
+      body = await readBody(req)
+    } catch (error) {
+      return json(res, 400, { error: 'bad_body', message: error.message })
+    }
+    if (body?.status !== 'draft' && body?.status !== 'published') {
+      return json(res, 400, { error: 'bad_status', message: "status 只能是 'draft' 或 'published'" })
+    }
+    record.status = body.status
+    record.updatedAt = Date.now()
+    await persist()
+    return json(res, 200, record)
+  }
+
+  /* ── 进度与上报 ───────────────────────────────────────── */
 
   // GET /progress/{key}  →  GuideProgress | null
   if (req.method === 'GET' && parts[0] === 'progress' && parts.length === 2) {
@@ -197,7 +300,7 @@ async function handleApi(req, res, url) {
     return
   }
 
-  // GET /_debug  →  当前用户的全部记录（演示页直接渲染）
+  // GET /_debug  →  当前用户的记录与流程概览（演示页直接渲染）
   if (req.method === 'GET' && parts[0] === '_debug') {
     const progress = Object.entries(db.progress)
       .filter(([key]) => key.startsWith(`${user}|`))
@@ -207,6 +310,12 @@ async function handleApi(req, res, url) {
       progress,
       misses: db.misses.filter((item) => item.user === user),
       hits: db.hits.filter((item) => item.user === user),
+      flows: Object.values(db.records).map((record) => ({
+        key: record.key,
+        status: record.status,
+        steps: record.flow?.steps?.length ?? 0,
+        updatedAt: record.updatedAt,
+      })),
     })
   }
 
@@ -238,8 +347,8 @@ async function serveStatic(req, res, url) {
   res.end(body)
 }
 
-await loadFlows()
 await loadDb()
+await seedFlows()
 
 const server = createServer((req, res) => {
   const url = new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`)
@@ -256,5 +365,6 @@ const server = createServer((req, res) => {
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`[taplu-api] 参考后端已启动：http://127.0.0.1:${PORT}`)
   console.log(`[taplu-api]   createHttpStore({ baseUrl: '${API}' })`)
+  console.log(`[taplu-api]   createHttpAdminStore({ baseUrl: '${API}' })`)
   console.log(`[taplu-api]   演示页：http://127.0.0.1:${PORT}/apps/demo/server.html`)
 })

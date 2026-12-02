@@ -41,8 +41,8 @@ export { createSessionStore } from './store/session'
 export type { SessionStore, SessionStoreOptions, StorageLike } from './store/session'
 export { createLocalStore } from './store/local'
 export type { LocalStore, LocalStoreOptions } from './store/local'
-export { createHttpStore } from './store/http'
-export type { HttpStore, HttpStoreOptions } from './store/http'
+export { createHttpStore, createHttpAdminStore } from './store/http'
+export type { HttpAdminStore, HttpStore, HttpStoreOptions } from './store/http'
 
 /* 跨页：路由注入与续播便签 */
 export { createBrowserRouter, createStaticRouter } from './router/browser'

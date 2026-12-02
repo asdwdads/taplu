@@ -128,11 +128,18 @@ export interface BuilderOptions {
   flow?: GuideFlow | null
   /** 导出回调：收到最终 JSON，可自行保存到服务端 */
   onExport?: (flow: GuideFlow) => void
+  /**
+   * 保存回调：面板顶部「保存」按钮触发，收到的是当前草稿导出的完整流程。
+   *
+   * 宿主在这里把流程写到自己的服务端（例如 `createHttpAdminStore().saveRecord()`），
+   * 也可以只收集到内存。省略时按钮会提示改用「导出 JSON」。
+   */
+  onSave?: (flow: GuideFlow) => void | Promise<void>
   /** 在控制台输出挂载结果，排查“看不到抽屉”时打开 */
   debug?: boolean
 }
 
-export type BuilderEvent = 'change' | 'export' | 'pick' | 'preview' | 'error'
+export type BuilderEvent = 'change' | 'export' | 'save' | 'pick' | 'preview' | 'error'
 
 export interface BuilderInstance {
   open(): void
@@ -141,6 +148,8 @@ export interface BuilderInstance {
   destroy(): void
   getFlow(): GuideFlow
   setFlow(flow: GuideFlow): void
+  /** 触发保存（与面板的「保存」按钮同一条路径） */
+  save(): Promise<void>
   /** 进入拾取模式；传入 replaceIndex 时替换该步骤的锚点 */
   pick(replaceIndex?: number): Promise<boolean>
   preview(): Promise<void>
@@ -491,6 +500,9 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
     clearHits() {
       wipeHits()
     },
+    save() {
+      return builder.save()
+    },
     notify(message: string, kind?: 'info' | 'error') {
       panel.notice(message, kind)
     },
@@ -555,6 +567,22 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
       selected = 0
       persist()
       changed()
+    },
+    async save() {
+      const flow = toFlow(draft)
+      if (!options.onSave) {
+        panel.notice('未配置保存回调：可用「导出 JSON」自行保存', 'error')
+        emit('export', flow)
+        return
+      }
+      try {
+        await options.onSave(flow)
+        panel.notice('已保存')
+        emit('save', flow)
+      } catch (error) {
+        panel.notice(`保存失败：${(error as Error).message}`, 'error')
+        emit('error', error as Error)
+      }
     },
 
     async pick(replaceIndex?: number): Promise<boolean> {

@@ -16,6 +16,7 @@ const PAGES = {
   'docs.html': 'apps/demo/docs.html',
   'api.html': 'apps/demo/api.html',
   'builder.html': 'apps/demo/builder.html',
+  'admin.html': 'apps/demo/admin.html',
   'builder-frame.html': 'apps/demo/builder-frame.html',
   'frame-target.html': 'apps/demo/frame-target.html',
   'once.html': 'apps/demo/once.html',

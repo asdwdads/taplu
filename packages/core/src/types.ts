@@ -257,6 +257,38 @@ export interface GuideStore {
   reportHit?(report: GuideHitReport): void | Promise<void>
 }
 
+/**
+ * 流程的发布状态。
+ *
+ * - `draft`：保存过但未上线；只有后台能看到它，播放端读到的仍是上一次发布的版本。
+ * - `published`：线上版本；播放端只读这一种。
+ */
+export type FlowStatus = 'draft' | 'published'
+
+/** 后台管理用的一条流程记录：配置本体 + 管理属性 */
+export interface GuideFlowRecord {
+  key: string
+  flow: GuideFlow
+  status: FlowStatus
+  createdAt: number
+  updatedAt: number
+}
+
+/**
+ * 可选的管理能力：只有后台管理页用到，播放端不依赖它。
+ *
+ * 与 `GuideStore` 分开，是为了让接入方按需实现——只要播放，就不必提供增删改；
+ * 要做后台管理，再实现这一层即可（参考实现在 apps/store-server/）。
+ */
+export interface GuideAdminStore {
+  listRecords(): GuideFlowRecord[] | Promise<GuideFlowRecord[]>
+  /** 新建或整体覆盖一条记录（按 key 去重），返回落库后的记录 */
+  saveRecord(record: GuideFlowRecord): GuideFlowRecord | null | Promise<GuideFlowRecord | null>
+  deleteRecord(key: string): boolean | Promise<boolean>
+  /** 切换发布状态；只有 published 的记录对播放端可见 */
+  setStatus(key: string, status: FlowStatus): GuideFlowRecord | null | Promise<GuideFlowRecord | null>
+}
+
 export interface GuideRouter {
   getRoute(): string
   /** 返回取消订阅函数 */
