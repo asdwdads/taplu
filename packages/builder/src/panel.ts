@@ -116,16 +116,18 @@ function selectOf(
   return select
 }
 
-export function createPanel(core: PanelCore): Panel {
+export function createPanel(core: PanelCore, options: { floating?: boolean } = {}): Panel {
   const root = mk('aside', 'taplu-builder')
   root.setAttribute('data-taplu-builder', '')
+  if (options.floating) root.classList.add('is-floating')
 
   const head = mk('header', 'tb-head')
   const title = mk('div', 'tb-title')
   title.append(mk('strong', undefined, '踏路 · 配置台'), mk('span', 'tb-ver', '0.1'))
   const logOccluded = (): void => {
     try {
-      console.info('[TapLu builder] 配置台已收起，右上角「踏路」把手可重新打开')
+      const where = options.floating ? '右下角「踏路」圆钮' : '右侧「踏路」把手'
+      console.info(`[TapLu builder] 配置台已收起，点${where}可重新打开`)
     } catch {
       /* 忽略：日志能力缺失不影响收起 */
     }
@@ -136,6 +138,7 @@ export function createPanel(core: PanelCore): Panel {
   const handle = mk('button', 'taplu-builder-handle', '踏路')
   handle.type = 'button'
   handle.setAttribute('aria-label', '打开配置台')
+  if (options.floating) handle.classList.add('is-floating')
   const setCollapsed = (on: boolean): void => {
     root.classList.toggle('is-collapsed', on)
     handle.classList.toggle('is-on', on)

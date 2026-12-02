@@ -107,6 +107,14 @@ export interface BuilderOptions {
   /** 面板挂载到哪个元素内，缺省挂载到 body（固定右侧抽屉） */
   mount?: Element | string | null
   /**
+   * 面板形态。`side`（默认）是贴满右侧的抽屉；`floating` 是右下角浮动卡片，
+   * 遮挡面积更小，适合「在真实页面上以用户视角配置」的场景。
+   *
+   * 两种形态都是 `position: fixed` 覆盖层，不参与宿主布局、不引起重排，
+   * 区别只在尺寸与位置；收起后都只剩一个「踏路」把手。
+   */
+  layout?: 'side' | 'floating'
+  /**
    * 同源 iframe：拾取与预览均在 iframe 文档内进行。
    * 预览需要向 iframe 注入播放器（driver.js 只在其所在的 document 内绘制），
    * 注入脚本地址见 `playerUrl`。
@@ -508,7 +516,7 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
     },
   }
 
-  const panel = createPanel(core)
+  const panel = createPanel(core, { floating: options.layout === 'floating' })
 
   const changed = (): void => {
     panel.refresh()
