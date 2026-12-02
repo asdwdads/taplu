@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { GuideStep } from '@liuqinhang/taplu'
 import {
   addStep,
+  buildSnippet,
   createDraft,
   ensureUniqueId,
   fromFlow,
@@ -211,5 +212,29 @@ describe('跨页 next', () => {
       next: [{ flowKey: 'b', route: '/b.html', carryState: true }],
     }
     expect(toFlow(fromFlow(flow)).next).toEqual(flow.next)
+  })
+})
+
+describe('buildSnippet', () => {
+  const seeded = createDraft({ key: 'demo-key', name: '演示流程' })
+  addStep(seeded, { id: 's1', content: { title: '第一步' } })
+  addStep(seeded, { id: 's2', content: { title: '第二步' } })
+  const flow = toFlow(seeded)
+
+  it('输出带版本号的 CDN 标签与启动代码', () => {
+    const snippet = buildSnippet(flow, '9.9.9')
+    expect(snippet).toContain('https://unpkg.com/@liuqinhang/taplu@9.9.9/dist/taplu.css')
+    expect(snippet).toContain('https://unpkg.com/@liuqinhang/taplu@9.9.9/dist/taplu.iife.js')
+    expect(snippet).toContain('TapLu.createGuide({')
+    expect(snippet).toContain('TapLu.createLocalStore({ flows: [flow] })')
+    expect(snippet).toContain('guide.startOnce(flow.key)')
+  })
+
+  it('内联的 JSON 能解析回原来的流程', () => {
+    const snippet = buildSnippet(flow, '9.9.9')
+    const start = snippet.indexOf('const flow = ') + 'const flow = '.length
+    const marker = snippet.indexOf('  const guide = ')
+    const stop = snippet.lastIndexOf(';', marker)
+    expect(JSON.parse(snippet.slice(start, stop))).toEqual(flow)
   })
 })

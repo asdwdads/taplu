@@ -64,6 +64,7 @@ const BRAND = [
   'logo-lockup.svg',
   'spec.html',
   'brand-spec-1202.png',
+  'og-image.png',
   'icon-16.png',
   'icon-24.png',
   'icon-32.png',

@@ -1,0 +1,41 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<style>
+  *{box-sizing:border-box;margin:0}
+  body{width:1200px;height:630px;background:#fff;color:#0f172a;
+    font-family:"Segoe UI","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    -webkit-font-smoothing:antialiased;position:relative;overflow:hidden}
+  .bg{position:absolute;inset:0;background:
+    radial-gradient(900px 420px at 88% -10%, rgba(37,99,235,.10), transparent 70%),
+    radial-gradient(700px 380px at -8% 108%, rgba(37,99,235,.07), transparent 72%)}
+  .wrap{position:relative;padding:64px 72px;height:100%;display:flex;flex-direction:column}
+  .brand{display:flex;align-items:center;gap:14px}
+  .brand b{font-size:34px;letter-spacing:-.8px}
+  .brand span{font-size:13px;letter-spacing:7px;color:#8a93a3;margin-left:2px}
+  h1{margin:56px 0 0;font-size:64px;line-height:1.18;letter-spacing:-2px;font-weight:700}
+  h1 em{font-style:normal;color:#2563eb}
+  p.sub{margin:22px 0 0;font-size:22px;color:#5b6474;line-height:1.6;max-width:820px}
+  .facts{margin-top:auto;display:flex;gap:34px;align-items:flex-end}
+  .fact{font-size:15px;color:#8a93a3}
+  .fact b{display:block;font-size:22px;color:#0f172a;letter-spacing:-.3px;margin-bottom:2px}
+  .url{margin-left:auto;font-size:15px;color:#8a93a3;font-variant-numeric:tabular-nums}
+  .rule{position:absolute;left:72px;right:72px;bottom:118px;height:1px;background:#e5e8ef}
+</style></head>
+<body>
+<div class="bg"></div>
+<div class="wrap">
+  <div class="brand"><svg width="58" height="58" viewBox="0 0 96 96" fill="none">
+      <rect x="9.5" y="31.5" width="13" height="33" rx="6.5" fill="#2563eb" opacity="0.45"/>
+      <rect x="41.5" y="25.5" width="13" height="45" rx="6.5" fill="#2563eb"/>
+      <rect x="73.5" y="31.5" width="13" height="33" rx="6.5" fill="#2563eb" opacity="0.45"/>
+    </svg><b>TapLu</b><span>踏 路</span></div>
+  <h1>引导配置写在 JSON 里，<br>渲染在 <em>页面内</em> 完成。</h1>
+  <p class="sub">交互式引导库：一枚 &lt;script&gt; 或一行 import 即可运行，零部署、零框架依赖；元素改版时按候选链自动降级。</p>
+  <div class="rule"></div>
+  <div class="facts">
+    <div class="fact"><b>28 KB</b>gzip，含渲染层</div>
+    <div class="fact"><b>5 种</b>候选锚点自动降级</div>
+    <div class="fact"><b>ESM / CJS / IIFE</b>三种产物</div>
+    <div class="url">asdwdads.github.io/taplu</div>
+  </div>
+</div>
+</body></html>

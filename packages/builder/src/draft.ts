@@ -187,3 +187,30 @@ export function targetLabel(step: GuideStep): string {
   const expr = first.expr.length > 34 ? `${first.expr.slice(0, 34)}…` : first.expr
   return `${first.kind}:${expr}`
 }
+
+/**
+ * 从流程生成可直接粘贴进页面的接入片段。
+ *
+ * 用 `createLocalStore` + `startOnce` 作默认组合：这是「第一次进来教一遍」最常见的
+ * 用法；要每次都教，把 `startOnce` 换成 `start`；要跨会话或按人记，换成
+ * `createHttpStore` 指向自己的接口即可，其余代码不变。
+ */
+export function buildSnippet(flow: GuideFlow, version: string): string {
+  const cdn = `https://unpkg.com/@liuqinhang/taplu@${version}/dist`
+  const json = JSON.stringify(flow, null, 2)
+    .split('\n')
+    .map((line, index) => (index === 0 ? line : `  ${line}`))
+    .join('\n')
+  return [
+    `<!-- TapLu ${version} · 由配置台生成 -->`,
+    `<link rel="stylesheet" href="${cdn}/taplu.css">`,
+    `<script src="${cdn}/taplu.iife.js"></scr` + 'ipt>',
+    '<script>',
+    `  const flow = ${json};`,
+    '  const guide = TapLu.createGuide({',
+    '    store: TapLu.createLocalStore({ flows: [flow] }),',
+    '  });',
+    '  guide.startOnce(flow.key);',
+    '</scr' + 'ipt>',
+  ].join('\n')
+}

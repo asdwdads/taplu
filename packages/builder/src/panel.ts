@@ -23,6 +23,8 @@ export interface PanelCore {
   setMeta(patch: { key?: string; name?: string; nextFlowKey?: string; nextRoute?: string; nextCarry?: boolean }): void
   addCentered(): void
   exportJson(): string
+  /** 生成可直接粘贴进页面的接入片段（含 CDN 标签与启动代码） */
+  snippet(): string
   importJson(text: string): string | null
   /** 锚点健康度统计（来自预览时的命中上报） */
   hits(): HitStatsRow[]
@@ -203,7 +205,10 @@ export function createPanel(core: PanelCore): Panel {
   const importBtn = mk('button', 'tb-btn', '粘贴导入')
   importBtn.type = 'button'
   importBtn.dataset.op = 'import'
-  jsonActions.append(copyBtn, importBtn)
+  const snippetBtn = mk('button', 'tb-btn primary', '复制接入代码')
+  snippetBtn.type = 'button'
+  snippetBtn.dataset.op = 'copy-snippet'
+  jsonActions.append(copyBtn, importBtn, snippetBtn)
   jsonBox.append(jsonPre, jsonActions)
 
   const hitsBox = mk('details', 'tb-hits')
@@ -510,6 +515,14 @@ export function createPanel(core: PanelCore): Panel {
     }
   }
 
+  /** 复制到剪贴板；非安全上下文里 Clipboard API 不可用，退回提示手动复制。 */
+  const copyText = (text: string, done: string, failed: string) => {
+    void navigator.clipboard?.writeText(text).then(
+      () => core.notify(done),
+      () => core.notify(failed, 'error'),
+    )
+  }
+
   root.addEventListener('click', (event) => {
     const target = event.target as HTMLElement | null
     const opEl = target?.closest<HTMLElement>('[data-op]')
@@ -553,14 +566,12 @@ export function createPanel(core: PanelCore): Panel {
       case 'remove':
         core.remove(index)
         return
-      case 'copy': {
-        const text = core.exportJson()
-        void navigator.clipboard?.writeText(text).then(
-          () => core.notify('JSON 已复制到剪贴板'),
-          () => core.notify('复制失败，请手动选中 JSON 复制', 'error'),
-        )
+      case 'copy':
+        copyText(core.exportJson(), 'JSON 已复制到剪贴板', '复制失败，请手动选中 JSON 复制')
         return
-      }
+      case 'copy-snippet':
+        copyText(core.snippet(), '接入代码已复制：粘贴进页面即可运行', '复制失败，请展开 JSON 手动复制')
+        return
       case 'import': {
         const text = window.prompt('粘贴导出的 JSON（将覆盖当前草稿）')
         if (text === null) return

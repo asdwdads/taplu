@@ -5,6 +5,7 @@ import {
   pickElement,
   summarizeHits,
   toStep,
+  version as coreVersion,
   type GuideFlow,
   type GuideHitReport,
   type GuideInstance,
@@ -16,6 +17,7 @@ import {
 import './builder.css'
 import {
   addStep,
+  buildSnippet,
   createDraft,
   fromFlow,
   moveStep,
@@ -404,6 +406,9 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
       panel.refresh()
       emit('change', toFlow(draft))
       core.notify('已添加居中步骤，填写文案后即可预览')
+    },
+    snippet() {
+      return buildSnippet(toFlow(draft), coreVersion)
     },
     exportJson() {
       const flow = toFlow(draft)

@@ -125,7 +125,7 @@ if (builderIife) {
     const b = sandbox.TapLuBuilder || sandbox.window?.TapLuBuilder
     if (!b) failures.push('builder IIFE 执行后没有挂上全局 TapLuBuilder')
     else if (typeof b.createBuilder !== 'function') failures.push('全局 TapLuBuilder.createBuilder 不是一个函数')
-    else oks.push('全局 TapLuBuilder 可用（taplu 走外置全局 TapLu）')
+    else oks.push('全局 TapLuBuilder 可用（IIFE 自包含，内核已打进产物）')
   } catch (e) {
     failures.push(`builder IIFE 在纯净上下文执行失败：${e.message}`)
   }
