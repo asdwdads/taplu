@@ -284,7 +284,7 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
     }
   }
 
-  function finish(reason: 'done' | 'skipped' | 'closed' | 'error'): void {
+  function finish(reason: 'done' | 'skipped' | 'closed' | 'error' | 'route'): void {
     const finished = flow
     const key = finished?.key ?? ''
     active = false
@@ -354,14 +354,14 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
     }
   }
 
-  async function loadAndBegin(key: string): Promise<boolean> {
+  async function loadAndBegin(key: string, from = 0): Promise<boolean> {
     try {
       const loaded = await store.loadFlow(key)
       if (!loaded) {
         fail(new Error(`未找到引导流程 ${key}`))
         return false
       }
-      return begin(loaded)
+      return begin(loaded, from)
     } catch (error) {
       fail(error)
       return false
@@ -434,6 +434,12 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
     cleaning.push(disarm)
   }
 
+  /** 这一步是否属于当前页：没写 route 就算属于本页。 */
+  function stepOnThisPage(step: GuideStep): boolean {
+    const path = step.route?.path
+    return !path || routeMatches(path, currentRoute())
+  }
+
   function show(target: number): void {
     if (!flow || !active) return
     visited += 1
@@ -447,6 +453,24 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
       finish('done')
       return
     }
+
+    // 一条流程可以跨多页：不属于当前页的步骤不在这一页出现。
+    // 后面还有属于本页的步骤就跳过去；一条都没有了，就留一张便签，到那一页再接着放。
+    let onPage = target
+    while (onPage < steps.length && !stepOnThisPage(steps[onPage] as GuideStep)) onPage += 1
+    if (onPage >= steps.length) {
+      const parked = steps[target] as GuideStep
+      const parkedRoute = parked.route?.path
+      if (parkedRoute) {
+        continuation.write({ flowKey: flow.key, route: parkedRoute, stepIndex: target, at: Date.now() })
+        log(`第 ${target + 1} 步属于 ${parkedRoute}，到这个页面会接着放`)
+        finish('route')
+      } else {
+        finish('done')
+      }
+      return
+    }
+    target = onPage
 
     cleanup()
     index = target
@@ -573,18 +597,18 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
     show(index + 1)
   }
 
-  function begin(loaded: GuideFlow): boolean {
+  function begin(loaded: GuideFlow, from = 0): boolean {
     if (!loaded.steps || loaded.steps.length === 0) {
       fail(new Error(`引导流程 ${loaded.key} 没有步骤`))
       return false
     }
     flow = loaded
-    index = 0
+    index = from
     active = true
     branchNext = null
     visited = 0
     emit({ type: 'change', state: snapshot() })
-    show(0)
+    show(from)
     return true
   }
 
@@ -595,7 +619,7 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
     if (!routeMatches(pending.route, currentRoute())) return false
     continuation.clear()
     log(`续播 ${pending.flowKey}（便签来源路由 ${pending.route ?? '任意页'}）`)
-    return loadAndBegin(pending.flowKey)
+    return loadAndBegin(pending.flowKey, pending.stepIndex ?? 0)
   }
 
   let unroute: (() => void) | null = null
@@ -606,7 +630,7 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
       if (!pending || !routeMatches(pending.route, route)) return
       log(`路由切换至 ${route}，自动续播 ${pending.flowKey}`)
       continuation.clear()
-      void loadAndBegin(pending.flowKey)
+      void loadAndBegin(pending.flowKey, pending.stepIndex ?? 0)
     })
   }
 

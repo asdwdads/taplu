@@ -130,6 +130,14 @@ export interface BuilderOptions {
   playerCssUrl?: string
   /** 草稿持久化的键，传 null 关闭持久化；缺省 `taplu:builder:draft` */
   storageKey?: string | null
+  /**
+   * 当前配置所在的页面路径（如 `/next/settings`）。
+   *
+   * 一条引导可以跨多页：在这里填上，拾取出来的步骤就会记下 `route`，
+   * 播放时按「这一步属于哪一页」决定在哪一页展示。留空则不写 route，
+   * 步骤跟随流程起始页。
+   */
+  pagePath?: string
   name?: string
   key?: string
   /** 初始草稿（导入一份已有 flow） */
@@ -289,6 +297,7 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
     )
   }
   const storageKey = options.storageKey === undefined ? DEFAULT_STORAGE_KEY : options.storageKey
+  const pagePath = (options.pagePath || '').trim()
   const stored = readStorage(storageKey)
   let draft: BuilderDraft
   if (options.flow) draft = fromFlow(options.flow)
@@ -630,6 +639,10 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
 
       keepHistory()
       const patch: Partial<GuideStep> = draft.steps.length === 0 ? { placement: 'right' } : {}
+      // 跨页流程：给这一步记下「它属于哪一页」，播放端才能算出这条流程覆盖了哪些页面。
+      if (pagePath) {
+        patch.route = { path: pagePath, match: 'exact' }
+      }
       const step = toStep(picked.element, patch)
       const index = addStep(draft, step)
       selected = index

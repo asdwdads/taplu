@@ -298,6 +298,11 @@ export interface GuideRouter {
 /** 跨页续播记录：当前流程结束后接着播放的流程 */
 export interface PendingContinuation {
   flowKey: string
+  /**
+   * 从第几步接着放。一条流程可以跨多页，上一页放完属于它的步骤后，
+   * 会把「下一页该从哪一步接」记在这里。
+   */
+  stepIndex?: number
   /** 缺省表示任意页面均可续播；`/p/*` 表示前缀匹配 */
   route?: string
   /** 需要传递的数据；`link.carryState` 为真时为上一条流程的 meta */
@@ -387,7 +392,7 @@ export type GuideEvent =
   | { type: 'step'; state: GuideState; resolved: ResolvedStep }
   | { type: 'miss'; report: GuideMissReport }
   | { type: 'hit'; report: GuideHitReport }
-  | { type: 'end'; flowKey: string; reason: 'done' | 'skipped' | 'closed' | 'error' }
+  | { type: 'end'; flowKey: string; reason: 'done' | 'skipped' | 'closed' | 'error' | 'route' }
   | { type: 'error'; error: Error }
 
 export type GuideEventHandler = (event: GuideEvent) => void
