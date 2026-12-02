@@ -66,15 +66,21 @@ function ensureStyles(): void {
   document.head.append(link)
 }
 
-/** 挂载后确认抽屉真的占位；为 0 说明样式或父容器把它藏起来了，直接说清原因 */
+/**
+ * 挂载后确认抽屉真的占位。样式是异步生效的，因此第一次量到 0 不算数：
+ * 先后各量一次，第二次仍为 0 才提示，避免把「样式正在加载」误报成故障。
+ */
 function warnIfInvisible(root: HTMLElement, options: BuilderOptions): void {
   if (typeof window === 'undefined') return
-  window.requestAnimationFrame(() => {
+  const measure = (): { width: number; height: number } => {
     const rect = root.getBoundingClientRect()
-    if (rect.width > 0 && rect.height > 0) {
+    return { width: Math.round(rect.width), height: Math.round(rect.height) }
+  }
+  const report = (size: { width: number; height: number }): void => {
+    if (size.width > 0 && size.height > 0) {
       if (options.debug) {
         console.info(
-          `[TapLu builder] 配置台已挂载：右侧 ${Math.round(rect.width)}×${Math.round(rect.height)}，` +
+          `[TapLu builder] 配置台已挂载：右侧 ${size.width}×${size.height}，` +
             '按「拾取锚点」后到页面上点元素即可生成步骤。',
         )
       }
@@ -84,6 +90,14 @@ function warnIfInvisible(root: HTMLElement, options: BuilderOptions): void {
       '[TapLu builder] 抽屉已插入但尺寸为 0：常见原因是未引入 builder.css、挂载点 display:none，' +
         '或父容器 overflow 裁掉了固定定位。请对 document.querySelector(".taplu-builder") 检查计算样式。',
     )
+  }
+  window.requestAnimationFrame(() => {
+    const first = measure()
+    if (first.width > 0 && first.height > 0) {
+      report(first)
+      return
+    }
+    window.setTimeout(() => report(measure()), 300)
   })
 }
 
