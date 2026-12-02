@@ -281,6 +281,26 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
   let selected = stored && stored.draft === draft ? stored.selected : 0
   selected = Math.max(0, Math.min(selected, draft.steps.length - 1))
 
+  const HISTORY_LIMIT = 60
+  const past: string[] = []
+  const future: string[] = []
+  const snapshot = (): string => JSON.stringify(draft)
+
+  /** 变更前记一份快照；撤销栈满了丢最旧的一份 */
+  const remember = (): void => {
+    past.push(snapshot())
+    if (past.length > HISTORY_LIMIT) past.shift()
+    future.length = 0
+  }
+
+  const applySnapshot = (text: string): void => {
+    draft = JSON.parse(text) as BuilderDraft
+    selected = Math.max(0, Math.min(selected, draft.steps.length - 1))
+    persist()
+    panel.refresh()
+    emit('change', toFlow(draft))
+  }
+
   const hitsKey = storageKey ? `${storageKey}:hits` : null
   let hitLog: HitReport[] = readHits(hitsKey)
 
@@ -351,6 +371,7 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
     },
     clear() {
       if (draft.steps.length && !window.confirm('清空当前草稿的全部步骤？')) return
+      remember()
       draft.steps = []
       selected = 0
       core.notify('已清空')
@@ -362,24 +383,56 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
       panel.refresh()
     },
     update(index, patch) {
+      remember()
       updateStep(draft, index, patch)
       persist()
       emit('change', toFlow(draft))
     },
     move(index, delta) {
+      remember()
       selected = moveStep(draft, index, index + delta)
       persist()
       panel.refresh()
       emit('change', toFlow(draft))
     },
     remove(index) {
+      remember()
       selected = removeStep(draft, index)
       persist()
       panel.refresh()
       emit('change', toFlow(draft))
       core.notify('已删除该步骤')
     },
+    moveTo(from, to) {
+      if (from === to) return
+      remember()
+      selected = moveStep(draft, from, to)
+      persist()
+      panel.refresh()
+      emit('change', toFlow(draft))
+    },
+    undo() {
+      const previous = past.pop()
+      if (previous === undefined) return
+      future.push(snapshot())
+      applySnapshot(previous)
+      core.notify('已撤销')
+    },
+    redo() {
+      const next = future.pop()
+      if (next === undefined) return
+      past.push(snapshot())
+      applySnapshot(next)
+      core.notify('已重做')
+    },
+    canUndo() {
+      return past.length > 0
+    },
+    canRedo() {
+      return future.length > 0
+    },
     setMeta(patch) {
+      remember()
       if (patch.key !== undefined) draft.key = patch.key
       if (patch.name !== undefined) draft.name = patch.name
       if (patch.nextFlowKey !== undefined || patch.nextRoute !== undefined || patch.nextCarry !== undefined) {
@@ -397,6 +450,7 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
       emit('change', toFlow(draft))
     },
     addCentered() {
+      remember()
       const index = addStep(draft, {
         id: '',
         content: { title: '', body: '' },
@@ -420,6 +474,7 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
         if (!flow || typeof flow !== 'object' || !Array.isArray(flow.steps)) {
           return 'JSON 中缺少 steps 数组，不是有效的 GuideFlow'
         }
+        remember()
         draft = fromFlow(flow)
         selected = 0
         persist()
@@ -454,6 +509,22 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
     panel.setPreviewing(false)
   }
 
+  /** Ctrl/Cmd+Z 撤销、Ctrl/Cmd+Shift+Z 或 Ctrl+Y 重做；在输入框里不拦截 */
+  const onKeydown = (event: KeyboardEvent): void => {
+    if (!event.ctrlKey && !event.metaKey) return
+    const target = event.target as HTMLElement | null
+    if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return
+    const key = event.key.toLowerCase()
+    if (key === 'z' && !event.shiftKey) {
+      event.preventDefault()
+      core.undo()
+    } else if ((key === 'z' && event.shiftKey) || key === 'y') {
+      event.preventDefault()
+      core.redo()
+    }
+  }
+  document.addEventListener('keydown', onKeydown)
+
   const builder: BuilderInstance = {
     open() {
       panel.root.classList.remove('is-collapsed')
@@ -467,6 +538,7 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
     },
 
     destroy() {
+      document.removeEventListener('keydown', onKeydown)
       if (destroyed) return
       destroyed = true
       stopPreview()
@@ -486,6 +558,7 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
     },
 
     async pick(replaceIndex?: number): Promise<boolean> {
+      const before = snapshot()
       const doc = options.frame?.contentDocument ?? document
       const hint = replaceIndex === undefined
         ? '点击要高亮的锚点元素；按住 Alt 精确选择；Esc 取消'
@@ -503,7 +576,14 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
         return false
       }
 
+      const keepHistory = (): void => {
+        past.push(before)
+        if (past.length > HISTORY_LIMIT) past.shift()
+        future.length = 0
+      }
+
       if (replaceIndex !== undefined) {
+        keepHistory()
         updateStep(draft, replaceIndex, { target: picked.target })
         selected = replaceIndex
         core.notify(`第 ${replaceIndex + 1} 步的锚点已更新`)
@@ -512,6 +592,7 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
         return true
       }
 
+      keepHistory()
       const patch: Partial<GuideStep> = draft.steps.length === 0 ? { placement: 'right' } : {}
       const step = toStep(picked.element, patch)
       const index = addStep(draft, step)

@@ -1,0 +1,18 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<link rel="stylesheet" href="/packages/core/dist/taplu.css">
+</head><body style="font-family:system-ui;padding:40px">
+<h1>无障碍检查</h1>
+<button id="start">开始引导</button>
+<button id="t1">第一步目标</button>
+<button id="t2">第二步目标</button>
+<script src="/packages/core/dist/taplu.iife.js"></script>
+<script>
+  const flow = { schemaVersion: 1, key: 'a11y', version: 1, name: '无障碍',
+    steps: [
+      { id: 'a', target: { candidates: [{ kind: 'id', expr: 't1' }] }, content: { title: '第一步', body: '说明文字。' }, allow: { skip: true } },
+      { id: 'b', target: { candidates: [{ kind: 'id', expr: 't2' }] }, content: { title: '第二步', body: '说明文字二。' } }
+    ] };
+  const guide = TapLu.createGuide({ store: TapLu.createLocalStore({ flows: [flow] }) });
+  window.__g = guide;
+  document.getElementById('start').addEventListener('click', () => guide.start(flow.key));
+</script></body></html>

@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>API 参考 · TapLu（踏路）</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="TapLu 踏路" />
+    <meta property="og:title" content="API 参考 · TapLu（踏路）" />
+    <meta property="og:description" content="引导配置写在 JSON 里，渲染在页面内完成。一枚 &lt;script&gt; 或一行 import 即运行，零部署、零框架依赖。" />
+    <meta property="og:url" content="https://asdwdads.github.io/taplu/api.html" />
+    <meta property="og:image" content="https://asdwdads.github.io/taplu/brand/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="description" content="TapLu 全部公开接口：createGuide 与实例方法、数据模型字段、四个存储适配器、拾取器、配置台与 Vue 适配层。" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%232563eb'/><rect x='7.5' y='13' width='4.4' height='11' rx='2.2' fill='%23fff' opacity='.55'/><rect x='13.8' y='9' width='4.4' height='15' rx='2.2' fill='%23fff'/><rect x='20.1' y='13' width='4.4' height='11' rx='2.2' fill='%23fff' opacity='.55'/></svg>" />
+    <link rel="stylesheet" href="./demo.css" />
+    <link rel="stylesheet" href="./docs.css" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="./index.html">
+        <span class="brand-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 32 32" fill="none"><rect x="7.5" y="13" width="4.4" height="11" rx="2.2" fill="#fff" opacity=".55"/><rect x="13.8" y="9" width="4.4" height="15" rx="2.2" fill="#fff"/><rect x="20.1" y="13" width="4.4" height="11" rx="2.2" fill="#fff" opacity=".55"/></svg></span>
+        <span class="brand-text">TapLu<span class="brand-sub">踏路</span></span>
+      </a>
+      <nav class="top-nav">
+        <a href="./index.html#capability">能力</a>
+        <a href="./tour/create.html">演示</a>
+        <a href="./builder.html">配置台</a>
+        <a href="./docs.html">文档</a>
+        <a href="./api.html" class="on">API</a>
+        <a class="top-cta" href="./tour/create.html">查看引导示例</a>
+      </nav>
+    </header>
+
+    <div class="docs">
+      <nav class="docs-nav">
+        <h3>目录</h3>
+        <a href="#entry">入口</a>
+        <a href="#instance">实例方法</a>
+        <a href="#options">createGuide 选项</a>
+        <a href="#events">事件</a>
+        <a href="#model">数据模型</a>
+        <a href="#store">存储适配器</a>
+        <a href="#router">路由</a>
+        <a href="#renderer">渲染层</a>
+        <a href="#locate">定位与诊断</a>
+        <a href="#picker">拾取器</a>
+        <a href="#builder">配置台</a>
+        <a href="#vue">Vue 适配层</a>
+        <a href="#compat">版本与兼容</a>
+      </nav>
+
+      <article class="docs-body">
+        <h1>API 参考</h1>
+        <p>本页列出三个包的全部公开接口。签名与默认值以当前发布版本为准；标注「可选」的参数可以省略。示例中的包名固定为 <code>@liuqinhang/taplu</code>、<code>@liuqinhang/builder</code>、<code>@liuqinhang/vue</code>，浏览器全局变量为 <code>TapLu</code>、<code>TapLuBuilder</code>、<code>TapLuVue</code>。</p>
+
+        <h2 id="entry">入口</h2>
+        <table>
+          <thead>
+            <tr><th>成员</th><th>类型</th><th>说明</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>createGuide(options?)</code></td><td><code>(options?: GuideInstanceOptions) =&gt; GuideInstance</code></td><td>创建播放实例。<strong>不传 <code>renderer</code> 时默认使用 <code>driverRenderer()</code></strong>；传 <code>renderer: null</code> 得到只跑状态机、不绘制界面的纯逻辑实例。</td></tr>
+            <tr><td><code>version</code></td><td><code>string</code></td><td>构建时写入的版本号，例如 <code>0.1.1</code>。</td></tr>
+            <tr><td><code>NAME</code></td><td><code>'TapLu'</code></td><td>全局名常量。</td></tr>
+            <tr><td><code>info()</code></td><td><code>() =&gt; TapLuInfo</code></td><td>返回 <code>{ name, version, renderer: 'driver' }</code>，用于自检。</td></tr>
+            <tr><td><code>createFromRenderer(options)</code></td><td><code>(options) =&gt; GuideInstance</code></td><td>等价于 <code>createGuide</code>，但把 <code>renderer</code> 视为必填语义，便于自定义渲染层时表意清晰。</td></tr>
+          </tbody>
+        </table>
+        <div class="docs-note">
+          <strong>最小可用片段</strong>
+          <pre><code>&lt;link rel="stylesheet" href="https://unpkg.com/@liuqinhang/taplu@0.1.1/dist/taplu.css"&gt;
+&lt;script src="https://unpkg.com/@liuqinhang/taplu@0.1.1/dist/taplu.iife.js"&gt;&lt;/script&gt;
+&lt;script&gt;
+  const guide = TapLu.createGuide({ store: TapLu.createMemoryStore({ flows: [flow] }) });
+  guide.start('publish-normal');
+&lt;/script&gt;</code></pre>
+        </div>
+
+        <h2 id="instance">实例方法</h2>
+        <table>
+          <thead>
+            <tr><th>方法</th><th>返回</th><th>说明</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>start(flowKey?)</code></td><td><code>Promise&lt;boolean&gt;</code></td><td>启动流程。不传 key 时先尝试续播便签，路由不匹配再回退到上一次的流程。</td></tr>
+            <tr><td><code>startOnce(flowKey?)</code></td><td><code>Promise&lt;boolean&gt;</code></td><td>仅当本设备没看过时启动。已看过（<code>done</code> / <code>skipped</code> / <code>closed</code>）返回 <code>false</code> 且不绘制任何内容。</td></tr>
+            <tr><td><code>startFlow(flow)</code></td><td><code>Promise&lt;boolean&gt;</code></td><td>直接播放传入的流程对象，不经过 store。</td></tr>
+            <tr><td><code>resume()</code></td><td><code>Promise&lt;boolean&gt;</code></td><td>只执行续播：存在便签且路由匹配才启动。</td></tr>
+            <tr><td><code>pending()</code></td><td><code>PendingContinuation | null</code></td><td>读取续播便签但不消费，用于「继续上次引导」按钮。</td></tr>
+            <tr><td><code>next()</code> / <code>prev()</code></td><td><code>void</code></td><td>前进 / 后退一步。前进时先求值 <code>step.next</code> 分支。</td></tr>
+            <tr><td><code>skipStep()</code></td><td><code>void</code></td><td>跳过当前步骤，继续下一步。</td></tr>
+            <tr><td><code>skip()</code></td><td><code>void</code></td><td>结束整条流程，进度记为 <code>skipped</code>。</td></tr>
+            <tr><td><code>stop()</code></td><td><code>void</code></td><td>用户中止：进度记为 <code>closed</code>，并派发 <code>end</code>。</td></tr>
+            <tr><td><code>destroy()</code></td><td><code>void</code></td><td>销毁实例，移除监听与 DOM。之后需重新 <code>createGuide</code>。</td></tr>
+            <tr><td><code>state()</code></td><td><code>GuideState</code></td><td>当前状态快照：<code>{ active, flowKey, stepIndex, total, step, canPrev, canNext }</code>。<strong>是方法，不是属性</strong>。</td></tr>
+            <tr><td><code>getProgress()</code></td><td><code>GuideProgress | null</code></td><td>当前流程的进度记录。</td></tr>
+            <tr><td><code>resetProgress(flowKey?)</code></td><td><code>void</code></td><td>清掉进度记录，之后 <code>startOnce</code> 会重新展示。</td></tr>
+            <tr><td><code>setContext(patch)</code> / <code>getContext()</code></td><td><code>void</code> / <code>object</code></td><td>合并 / 读取分支条件求值上下文，下一次步骤切换生效。</td></tr>
+            <tr><td><code>on(handler)</code></td><td><code>() =&gt; void</code></td><td>订阅全部事件，回调收到完整事件对象（含 <code>type</code>）。返回退订函数。</td></tr>
+            <tr><td><code>on(type, handler)</code></td><td><code>() =&gt; void</code></td><td>只订阅某一种事件，实参按该事件的契约展开，无需自行判断 <code>type</code>。</td></tr>
+            <tr><td><code>off(type, handler)</code></td><td><code>void</code></td><td>移除该事件的一个监听。</td></tr>
+          </tbody>
+        </table>
+
+        <h2 id="options">createGuide 选项</h2>
+        <table>
+          <thead>
+            <tr><th>字段</th><th>类型</th><th>默认</th><th>说明</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>store</code></td><td><code>GuideStore</code></td><td>无（必填才能加载流程）</td><td>流程与进度的来源，见「存储适配器」。</td></tr>
+            <tr><td><code>renderer</code></td><td><code>GuideRenderer | null</code></td><td><code>driverRenderer()</code></td><td>绘制层。传 <code>null</code> 只跑状态机。</td></tr>
+            <tr><td><code>router</code></td><td><code>GuideRouter</code></td><td>无</td><td>提供当前路由；不传则不自动续播。</td></tr>
+            <tr><td><code>theme</code></td><td><code>GuideTheme</code></td><td>无</td><td>覆盖主色、圆角等外观变量。</td></tr>
+            <tr><td><code>allowHtml</code></td><td><code>boolean</code></td><td><code>false</code></td><td>是否允许内容里的 <code>html</code> 块。</td></tr>
+            <tr><td><code>debug</code></td><td><code>boolean</code></td><td><code>false</code></td><td>在 console 输出锚点解析过程。</td></tr>
+            <tr><td><code>continueOnMiss</code></td><td><code>boolean</code></td><td><code>true</code></td><td>锚点全部未命中时是否继续后续步骤，与每步 <code>onMiss</code> 配合。</td></tr>
+            <tr><td><code>waitForElementMs</code></td><td><code>number</code></td><td><code>3000</code></td><td>等待锚点出现的最长时间（毫秒）。</td></tr>
+            <tr><td><code>root</code></td><td><code>ParentNode</code></td><td><code>document</code></td><td>锚点查找的根节点，用于 Shadow DOM 或 iframe 文档。</td></tr>
+            <tr><td><code>continuation</code></td><td><code>ContinuationStore</code></td><td>sessionStorage 实现</td><td>跨页续播便签的存放处。</td></tr>
+            <tr><td><code>continueWindowMs</code></td><td><code>number</code></td><td><code>1800000</code>（30 分钟）</td><td>续播窗口；<code>0</code> 表示不过期。</td></tr>
+            <tr><td><code>autoResume</code></td><td><code>boolean</code></td><td><code>true</code></td><td>路由变化时自动续播匹配的便签。</td></tr>
+            <tr><td><code>context</code></td><td><code>Record&lt;string, unknown&gt;</code></td><td><code>{}</code></td><td>分支条件求值上下文。</td></tr>
+            <tr><td><code>onMiss</code> / <code>onError</code></td><td><code>(report) =&gt; void</code> / <code>(error) =&gt; void</code></td><td>无</td><td>锚点未命中与内部异常的回调。</td></tr>
+          </tbody>
+        </table>
+
+        <h2 id="events">事件</h2>
+        <p>两种订阅形态等价：<code>on(handler)</code> 收到完整事件对象；<code>on(type, handler)</code> 只收该事件的实参。</p>
+        <table>
+          <thead>
+            <tr><th>type</th><th>实参（按顺序）</th><th>触发时机</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>change</code></td><td><code>GuideState</code></td><td>状态变化（启动、翻页、结束）。</td></tr>
+            <tr><td><code>step</code></td><td><code>GuideState</code>, <code>ResolvedStep</code></td><td>进入某一步并完成锚点解析。</td></tr>
+            <tr><td><code>hit</code></td><td><code>GuideHitReport</code></td><td>锚点命中（含「首选失效但候选链兜住」）。</td></tr>
+            <tr><td><code>miss</code></td><td><code>GuideMissReport</code></td><td>锚点全部未命中。</td></tr>
+            <tr><td><code>end</code></td><td><code>{ flowKey, reason }</code></td><td>流程结束，<code>reason</code> 为 <code>done</code> / <code>skipped</code> / <code>closed</code> / <code>error</code>。</td></tr>
+            <tr><td><code>error</code></td><td><code>Error</code>, <code>{}</code></td><td>内部异常；监听器自身抛出异常不会中断播放。</td></tr>
+          </tbody>
+        </table>
+
+        <h2 id="model">数据模型</h2>
+        <h3>GuideFlow</h3>
+        <table>
+          <thead><tr><th>字段</th><th>类型</th><th>必填</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td><code>schemaVersion</code></td><td><code>1</code></td><td>是</td><td>契约版本，当前只有 <code>1</code>。</td></tr>
+            <tr><td><code>key</code></td><td><code>string</code></td><td>是</td><td>流程标识，进度与分支跳转都用它。</td></tr>
+            <tr><td><code>version</code></td><td><code>number</code></td><td>是</td><td>流程版本；<strong>版本号变化会作废本地的「已看过」记录</strong>。</td></tr>
+            <tr><td><code>name</code></td><td><code>string</code></td><td>否</td><td>展示名，出现在日志与配置台。</td></tr>
+            <tr><td><code>start</code></td><td><code>GuideStart</code></td><td>否</td><td>启动条件：<code>route</code>、<code>trigger</code>（<code>manual</code> / <code>first-visit</code> / <code>element</code> / <code>event</code>）、<code>once</code>、<code>delayMs</code> 等。</td></tr>
+            <tr><td><code>theme</code></td><td><code>GuideTheme</code></td><td>否</td><td>流程级外观覆盖。</td></tr>
+            <tr><td><code>steps</code></td><td><code>GuideStep[]</code></td><td>是</td><td>步骤列表，按顺序播放。</td></tr>
+            <tr><td><code>next</code></td><td><code>GuideLink[]</code></td><td>否</td><td>走完本流程后交给的下一条流程（跨页续播）。</td></tr>
+            <tr><td><code>meta</code></td><td><code>object</code></td><td>否</td><td>宿主自定义数据，<code>carryState</code> 时原样传给下一条流程。</td></tr>
+          </tbody>
+        </table>
+
+        <h3>GuideStep</h3>
+        <table>
+          <thead><tr><th>字段</th><th>类型</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td><code>id</code></td><td><code>string</code></td><td>步骤标识，分支跳转的 <code>stepId</code> 指向它。</td></tr>
+            <tr><td><code>target</code></td><td><code>GuideTarget</code></td><td>锚点。省略表示居中说明卡。</td></tr>
+            <tr><td><code>placement</code></td><td><code>auto | top | right | bottom | left</code></td><td>气泡相对锚点的位置。</td></tr>
+            <tr><td><code>content</code></td><td><code>GuideContent</code></td><td>标题、正文与附加块（文本 / 图片 / 视频 / HTML）。</td></tr>
+            <tr><td><code>highlight</code></td><td><code>GuideHighlight</code></td><td>遮罩与高亮：<code>mask</code>、<code>padding</code>、<code>radius</code>、<code>maskColor</code>、<code>scrollIntoView</code>、<code>pulse</code>。</td></tr>
+            <tr><td><code>advance</code></td><td><code>GuideAdvance</code></td><td><code>mode: 'click' | 'action' | 'auto'</code>。<code>action</code> 表示必须真的操作页面才前进，含 <code>action.event</code>、<code>timeoutMs</code>、<code>onTimeout: 'skip' | 'hint' | 'abort'</code>。</td></tr>
+            <tr><td><code>allow</code></td><td><code>GuideAllow</code></td><td><code>skip</code>（缺省不显示「跳过」）、<code>previous</code>、<code>clickOutside</code>、<code>close</code>（含 ESC）、<code>keyboard</code>。</td></tr>
+            <tr><td><code>next</code></td><td><code>GuideBranch[]</code></td><td>步骤级分支，按顺序求值 <code>when</code>。</td></tr>
+            <tr><td><code>route</code></td><td><code>GuideRouteMatch</code></td><td>该步骤只在匹配的路由上播放，<code>match</code> 取 <code>exact | prefix</code>。</td></tr>
+            <tr><td><code>onMiss</code></td><td><code>'skip' | 'center' | 'abort'</code></td><td>锚点未命中时的处理，缺省 <code>skip</code>。</td></tr>
+            <tr><td><code>skipBtnText</code></td><td><code>string</code></td><td><code>allow.skip: true</code> 时的按钮文案，缺省「跳过」。</td></tr>
+            <tr><td><code>meta</code></td><td><code>object</code></td><td>宿主自定义数据，随 <code>step</code> 事件带出。</td></tr>
+          </tbody>
+        </table>
+
+        <h3>GuideTarget 与 GuideSelector</h3>
+        <p>一个锚点由候选链组成：按 <code>weight</code> 从高到低逐个尝试，第一个命中的候选生效，命中位置记为「命中顺位」。</p>
+        <table>
+          <thead><tr><th>字段</th><th>类型</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td><code>candidates</code></td><td><code>GuideSelector[]</code></td><td>候选选择器。至少给两条，页面改版时才有的降级。</td></tr>
+            <tr><td><code>expect</code></td><td><code>{ tag?, textIncludes? }</code></td><td>硬约束：标签名或包含的文字不符就跳过该候选。</td></tr>
+            <tr><td><code>match</code></td><td><code>{ min?, max? }</code></td><td>期望匹配数量范围，用于发现选择器命中过多。</td></tr>
+            <tr><td><code>snapshot</code></td><td><code>string</code></td><td>采集时的文本快照，仅调试用。</td></tr>
+            <tr><td><code>selector.kind</code></td><td><code>attr | id | name | text | path | css</code></td><td>候选类型。<code>attr</code> 写 <code>data-guide="upload"</code>，不含方括号。</td></tr>
+            <tr><td><code>selector.expr</code></td><td><code>string</code></td><td>取值内容，随 <code>kind</code> 而定。</td></tr>
+            <tr><td><code>selector.weight</code></td><td><code>number</code></td><td>顺位权重，缺省 50；越大越先尝试。</td></tr>
+            <tr><td><code>selector.scope</code></td><td><code>string</code></td><td>可选，在该选择器内部继续查找。</td></tr>
+          </tbody>
+        </table>
+        <p>未指定 <code>weight</code> 时，配置台生成的候选链按稳定性排序为 <code>attr</code> 100 → <code>id</code> 80 → <code>name</code> 70 → <code>text</code> 60 → <code>path</code> 30 → <code>css</code> 25。</p>
+
+        <h3>GuideBranch</h3>
+        <table>
+          <thead><tr><th>字段</th><th>类型</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td><code>when</code></td><td><code>string</code></td><td>条件表达式，如 <code>role === 'teacher'</code>。省略表示无条件命中。支持的运算：<code>=== !== == != &gt; &lt; &gt;= &lt;=</code>、<code>&amp;&amp; || !</code>、括号、字面量与上下文路径；解析失败按 <code>false</code> 处理，不抛异常。</td></tr>
+            <tr><td><code>stepId</code></td><td><code>string</code></td><td>跳到本流程内的某一步。</td></tr>
+            <tr><td><code>flowKey</code></td><td><code>string</code></td><td>结束当前流程并交给另一条流程。</td></tr>
+            <tr><td><code>route</code> / <code>carryState</code></td><td><code>string</code> / <code>boolean</code></td><td>交接时的目标路径与是否携带 <code>meta</code>。</td></tr>
+          </tbody>
+        </table>
+        <p>步骤级分支未命中任何项时按顺序进入下一步。引擎对单次播放的步骤切换次数设有上限（500 次），用于兜住互跳配置错误。</p>
+
+        <h2 id="store">存储适配器</h2>
+        <table>
+          <thead><tr><th>工厂</th><th>存放位置</th><th>适用场景</th></tr></thead>
+          <tbody>
+            <tr><td><code>createMemoryStore({ flows })</code></td><td>内存</td><td>流程内置在页面里、刷新即重置的演示与短流程。</td></tr>
+            <tr><td><code>createSessionStore({ flows?, ttlMs? })</code></td><td>sessionStorage</td><td>「这一趟做到哪一步」，关掉标签页即失效（默认实现）。</td></tr>
+            <tr><td><code>createLocalStore({ flows?, ttlMs?, resetOnVersionChange? })</code></td><td>localStorage</td><td>「这台设备教过没有」，配合 <code>startOnce</code> 实现只教一次。</td></tr>
+            <tr><td><code>createHttpStore({ baseUrl, headers?, fetch? })</code></td><td>你自己的接口</td><td>按账号记录、多端同步。端点契约见文档「自定义存储适配器」。</td></tr>
+          </tbody>
+        </table>
+        <p><code>GuideStore</code> 约定五个方法：<code>loadFlow(key)</code>、<code>getProgress(key)</code>、<code>saveProgress(progress)</code>、可选的 <code>reportMiss(report)</code> 与 <code>reportHit(report)</code>。前三个必须实现；所有方法都可以返回 Promise。</p>
+
+        <h2 id="router">路由</h2>
+        <table>
+          <thead><tr><th>工厂</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td><code>createBrowserRouter()</code></td><td>读取 <code>pathname + search</code>，监听 <code>popstate</code> 与 <code>hashchange</code>。</td></tr>
+            <tr><td><code>createStaticRouter(route)</code></td><td>固定路由，用于单页演示与测试。</td></tr>
+          </tbody>
+        </table>
+        <p>自定义路由只需实现 <code>GuideRouter</code>：<code>getRoute(): string</code> 与 <code>onChange(handler): () =&gt; void</code>。内核不解析 URL 语义，只比较字符串。</p>
+
+        <h2 id="renderer">渲染层</h2>
+        <p><code>driverRenderer(options?)</code> 基于 driver.js 绘制遮罩与气泡，是默认实现。选项：<code>theme</code>（外观覆盖）、<code>allowHtml</code>（是否允许内容里的 HTML 块）。</p>
+        <p>自定义渲染层实现四个方法即可替换：<code>mount(container)</code>、<code>show(resolved, context)</code>、<code>hide()</code>、<code>destroy()</code>，另有两个可选方法 <code>nudge(message)</code>（短暂提示）与 <code>refresh()</code>（重新定位）。</p>
+
+        <h2 id="locate">定位与诊断</h2>
+        <table>
+          <thead><tr><th>函数</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td><code>resolveTarget(target, options?)</code></td><td>一次性解析锚点，返回 <code>{ element, hitLevel, triedSelectors }</code>；全部未命中时 <code>hitLevel</code> 为 <code>-1</code>。</td></tr>
+            <tr><td><code>waitForTarget(target, options?)</code></td><td>在 <code>timeoutMs</code> 内等待锚点出现，超时返回 <code>null</code>，不抛异常。</td></tr>
+            <tr><td><code>matchesExpect(element, expect?)</code></td><td>判断元素是否满足 <code>expect</code> 的标签名与文字约束。</td></tr>
+            <tr><td><code>isVisible(element)</code></td><td>按 <code>isConnected</code> 与计算样式的 <code>display</code> / <code>visibility</code> 判断可用性，不依赖布局尺寸。</td></tr>
+            <tr><td><code>summarizeHits(reports, options?)</code></td><td>把命中与未命中记录聚合成排行：<code>{ flowKey, stepId, samples, fresh, degraded, missed, worstLevel, lastAt }[]</code>。</td></tr>
+            <tr><td><code>hitLevelLabel(level)</code></td><td>把命中顺位转成可读文案：<code>未命中</code> / <code>首选命中</code> / <code>第 n 顺位</code>。</td></tr>
+            <tr><td><code>evaluateCondition(expr, context?)</code></td><td>求值单个分支条件，异常按 <code>false</code> 处理。</td></tr>
+            <tr><td><code>matchBranch(branches, context?)</code></td><td>按顺序取第一条命中的分支，没有则返回 <code>null</code>。</td></tr>
+          </tbody>
+        </table>
+
+        <h2 id="picker">拾取器</h2>
+        <table>
+          <thead><tr><th>函数</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td><code>pickElement(options?)</code></td><td>进入页内拾取模式，返回 <code>Promise&lt;PickedElement | null&gt;</code>；用户按 Esc 或外部取消时为 <code>null</code>。选项：<code>doc</code>、<code>hint</code>、<code>root</code>、<code>signal</code>、<code>onHover</code>、<code>maxTextLength</code>、<code>includePath</code>、<code>weights</code>。</td></tr>
+            <tr><td><code>isPicking()</code></td><td>当前是否有拾取会话进行中（同一时刻只允许一个）。</td></tr>
+            <tr><td><code>resolvePickTarget(element, options?)</code></td><td>把点击到的元素提升到最近的 <code>data-guide</code> 祖先（最多 4 层）；<code>escalate: false</code> 保留原始元素（按住 Alt 时的行为）。</td></tr>
+            <tr><td><code>describeTarget(element, options?)</code></td><td>为一个元素生成候选链，生成时逐条回验，命不中的候选直接丢弃。</td></tr>
+            <tr><td><code>toStep(element, patch?, options?)</code></td><td>把元素转成完整步骤，可附带标题、正文等覆盖。</td></tr>
+            <tr><td><code>suggestStepId(element)</code></td><td>按标签与标识推断一个步骤 id。</td></tr>
+            <tr><td><code>looksGeneratedId(id)</code></td><td>判断 id 是否像构建工具生成（如 <code>:r1:</code>、含长数字串），是则不作为候选。</td></tr>
+          </tbody>
+        </table>
+        <p>采集期间点击一律被 <code>preventDefault + stopPropagation</code> 吞掉，不会触发页面原有行为。</p>
+
+        <h2 id="builder">配置台（@liuqinhang/builder）</h2>
+        <p><code>createBuilder(options?)</code> 在页面里挂一个右侧抽屉：拾取锚点、填文案、调规则、预览、导出 JSON，也可一键复制接入代码。</p>
+        <table>
+          <thead><tr><th>选项</th><th>类型</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td><code>mount</code></td><td><code>Element | string | null</code></td><td>挂载点，缺省挂到 <code>body</code>。</td></tr>
+            <tr><td><code>frame</code></td><td><code>HTMLIFrameElement | null</code></td><td>同源 iframe：拾取与预览都在 iframe 文档内进行。</td></tr>
+            <tr><td><code>playerUrl</code> / <code>playerCssUrl</code></td><td><code>string</code></td><td>iframe 预览需注入的播放器与样式地址，缺省从宿主页面识别。</td></tr>
+            <tr><td><code>storageKey</code></td><td><code>string | null</code></td><td>草稿持久化的键，缺省 <code>taplu:builder:draft</code>；传 <code>null</code> 关闭持久化。</td></tr>
+            <tr><td><code>name</code> / <code>key</code></td><td><code>string</code></td><td>初始草稿的流程名与标识。</td></tr>
+            <tr><td><code>flow</code></td><td><code>GuideFlow | null</code></td><td>导入一份已有流程继续编辑。</td></tr>
+            <tr><td><code>onExport</code></td><td><code>(flow) =&gt; void</code></td><td>导出回调，可自行保存到服务端。</td></tr>
+            <tr><td><code>debug</code></td><td><code>boolean</code></td><td>在控制台输出挂载结果，用于排查「看不到抽屉」。</td></tr>
+          </tbody>
+        </table>
+        <table>
+          <thead><tr><th>实例方法</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td><code>open()</code> / <code>close()</code> / <code>toggle()</code></td><td>打开、收起、切换抽屉；收起后右上角出现「踏路」把手，可重新打开。</td></tr>
+            <tr><td><code>getFlow()</code> / <code>setFlow(flow)</code></td><td>读取当前草稿 / 替换草稿。</td></tr>
+            <tr><td><code>pick(replaceIndex?)</code></td><td>进入拾取模式；传下标则替换该步骤的锚点。</td></tr>
+            <tr><td><code>preview()</code> / <code>stop()</code></td><td>用当前草稿直接播放 / 停止播放。</td></tr>
+            <tr><td><code>hits()</code> / <code>clearHits()</code></td><td>锚点健康度排行（稳定性最差的在前）/ 清空采样。</td></tr>
+            <tr><td><code>destroy()</code></td><td>移除面板、把手与全局监听。</td></tr>
+            <tr><td><code>on(event, handler)</code></td><td>订阅 <code>change</code> / <code>export</code> / <code>pick</code> / <code>preview</code> / <code>error</code>，返回退订函数。</td></tr>
+          </tbody>
+        </table>
+        <p>抽屉内支持撤销与重做（<kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Z</kbd>、<kbd>Ctrl</kbd>/<kbd>Cmd</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd>）与拖拽排序；「复制接入代码」生成的片段包含 unpkg 地址、流程 JSON 与 <code>startOnce</code> 调用。</p>
+
+        <h2 id="vue">Vue 适配层（@liuqinhang/vue）</h2>
+        <p><code>useGuide(options)</code> 在组件里使用引导：状态映射为 <code>ref</code>，实例按 <code>id</code> 缓存在组件之外，卸载只摘监听、不销毁引导，因此跨页续播不会断。</p>
+        <table>
+          <thead><tr><th>选项</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td><code>...GuideInstanceOptions</code></td><td>与 <code>createGuide</code> 相同。</td></tr>
+            <tr><td><code>id</code></td><td>实例缓存键，缺省 <code>default</code>；需要多个独立实例时传入不同值。</td></tr>
+            <tr><td><code>autoResume</code></td><td>挂载时若存在续播便签则自动续播，缺省 <code>true</code>。</td></tr>
+          </tbody>
+        </table>
+        <table>
+          <thead><tr><th>返回值</th><th>类型</th><th>说明</th></tr></thead>
+          <tbody>
+            <tr><td><code>guide</code></td><td><code>GuideInstance | null</code></td><td>原始实例；SSR 环境下为 <code>null</code>。</td></tr>
+            <tr><td><code>state</code> / <code>step</code></td><td><code>Ref&lt;GuideState | null&gt;</code> / <code>Ref&lt;GuideStep | null&gt;</code></td><td>随 <code>change</code> / <code>step</code> 事件更新。</td></tr>
+            <tr><td><code>active</code> / <code>index</code> / <code>total</code> / <code>canPrev</code> / <code>canNext</code></td><td><code>ComputedRef</code></td><td>由 <code>state</code> 派生。</td></tr>
+            <tr><td><code>start</code> / <code>resume</code> / <code>next</code> / <code>prev</code> / <code>skipStep</code> / <code>skip</code> / <code>stop</code></td><td>方法</td><td>转发到实例。</td></tr>
+          </tbody>
+        </table>
+        <p>另有两个模块级函数：<code>getGuide(options?)</code> 取（或创建）缓存实例，<code>disposeGuide(id?)</code> 销毁指定实例。</p>
+
+        <h2 id="compat">版本与兼容</h2>
+        <ul>
+          <li><code>schemaVersion</code> 当前为 <code>1</code>，只增字段不改语义；新增字段对旧版本是忽略而非报错。</li>
+          <li>流程的 <code>version</code> 与本地进度绑定：改流程内容时请同时加 <code>version</code>，否则旧的「已看过」记录仍会生效。</li>
+          <li>三个包的版本号同步发布；<code>@liuqinhang/builder</code> 与 <code>@liuqinhang/vue</code> 通过 <code>peerDependencies</code> 使用同一个内核实例，避免出现两份 driver.js。</li>
+          <li>废弃接口先在文档标注，再在次一个次版本移除；补丁版本不改变行为。</li>
+        </ul>
+      </article>
+    </div>
+  </body>
+</html>

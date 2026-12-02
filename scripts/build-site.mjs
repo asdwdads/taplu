@@ -14,6 +14,7 @@ const OUT = path.join(ROOT, 'site')
 const PAGES = {
   'index.html': 'apps/demo/index.html',
   'docs.html': 'apps/demo/docs.html',
+  'api.html': 'apps/demo/api.html',
   'builder.html': 'apps/demo/builder.html',
   'builder-frame.html': 'apps/demo/builder-frame.html',
   'frame-target.html': 'apps/demo/frame-target.html',

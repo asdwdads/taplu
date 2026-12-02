@@ -107,6 +107,97 @@ function injectSkip(popover: PopoverDOM, text: string, onClick: () => void): voi
   else popover.wrapper.appendChild(button)
 }
 
+const A11Y_TITLE_ID = 'taplu-popover-title'
+const A11Y_DESC_ID = 'taplu-popover-desc'
+
+/** 系统设置了「减少动态效果」时不做动画 */
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+/** 气泡内可聚焦元素，按 DOM 顺序；父级隐藏（display:none）的按钮不计入 */
+function focusables(root: HTMLElement): HTMLElement[] {
+  const nodes = root.querySelectorAll<HTMLElement>(
+    'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+  )
+  return Array.from(nodes).filter((el) => !el.hasAttribute('disabled') && el.tabIndex >= 0)
+}
+
+/**
+ * 把气泡标记为对话框，把焦点收进气泡，并让 Tab 在气泡内循环。
+ *
+ * driver.js 只负责绘制，不提供任何语义或焦点管理：屏幕阅读器读到的是一个普通 div，
+ * 键盘用户按 Tab 会跑到气泡外的页面元素上。这里补上 role / aria-* / tabindex 与焦点环路。
+ */
+function applyA11y(popover: PopoverDOM, allowClose: boolean): void {
+  const wrapper = popover.wrapper
+  wrapper.setAttribute('role', 'dialog')
+  wrapper.setAttribute('aria-modal', 'true')
+  wrapper.setAttribute('tabindex', '-1')
+
+  const title = popover.title
+  const description = popover.description
+  if (title && title.textContent) {
+    title.id = A11Y_TITLE_ID
+    wrapper.setAttribute('aria-labelledby', A11Y_TITLE_ID)
+  }
+  if (description && description.textContent) {
+    description.id = A11Y_DESC_ID
+    wrapper.setAttribute('aria-describedby', A11Y_DESC_ID)
+  }
+
+  const closeButton = popover.closeButton
+  if (closeButton) {
+    if (allowClose) closeButton.setAttribute('aria-label', '关闭引导')
+    else closeButton.setAttribute('aria-hidden', 'true')
+  }
+
+  // 遮罩只是装饰，别让屏幕阅读器读到。遮罩在气泡之后才插入 DOM，
+  // 因此这里立刻设一次、下一帧再设一次，覆盖两种渲染时序。
+  const markOverlay = (): void => {
+    document.querySelectorAll('.driver-overlay').forEach((overlay) => {
+      overlay.setAttribute('aria-hidden', 'true')
+    })
+  }
+  markOverlay()
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(markOverlay)
+
+  if (wrapper.dataset.tapluA11y === '1') return
+  wrapper.dataset.tapluA11y = '1'
+  wrapper.addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab') return
+    const items = focusables(wrapper)
+    const first = items[0]
+    const last = items[items.length - 1]
+    if (!first || !last) {
+      event.preventDefault()
+      wrapper.focus()
+      return
+    }
+    const active = document.activeElement
+    const inside = active instanceof Node && wrapper.contains(active)
+    if (!inside) {
+      event.preventDefault()
+      first.focus()
+      return
+    }
+    if (!event.shiftKey && active === last) {
+      event.preventDefault()
+      first.focus()
+    } else if (event.shiftKey && active === first) {
+      event.preventDefault()
+      last.focus()
+    }
+  })
+
+  // 焦点移入气泡。用 wrapper 本身（tabindex=-1）而不是第一个按钮：
+  // 屏幕阅读器会先读标题与正文，用户再按 Tab 逐个走按钮。
+  if (!(document.activeElement instanceof Node) || !wrapper.contains(document.activeElement)) {
+    wrapper.focus({ preventScroll: true })
+  }
+}
+
 export function driverRenderer(options: DriverRendererOptions = {}): GuideRenderer {
   const allowHtml = options.allowHtml === true
   let instance: Driver | null = null
@@ -116,6 +207,8 @@ export function driverRenderer(options: DriverRendererOptions = {}): GuideRender
   let disposing = false
   /** onClose 回调里会再次走到 hide()，用它挡住同一次关闭的重复通知 */
   let notifying = false
+  /** 引导开始前的焦点，收掉后还回去 */
+  let returnFocus: HTMLElement | null = null
 
   function notifyUserClose(target: ShowContext): void {
     if (notifying) return
@@ -190,6 +283,7 @@ export function driverRenderer(options: DriverRendererOptions = {}): GuideRender
         if (permissions.skip === true) {
           injectSkip(popoverDom, step.skipBtnText ?? '跳过', () => context?.onSkip())
         }
+        applyA11y(popoverDom, permissions.close !== false)
       },
     }
 
@@ -202,12 +296,22 @@ export function driverRenderer(options: DriverRendererOptions = {}): GuideRender
     }
   }
 
+  function restoreFocus(): void {
+    const target = returnFocus
+    returnFocus = null
+    if (target && target.isConnected) target.focus({ preventScroll: true })
+  }
+
   return {
     mount(): void {
       ensure()
     },
 
     show(resolved: ResolvedStep, ctx: ShowContext): void {
+      if (!current) {
+        const active = document.activeElement
+        returnFocus = active instanceof HTMLElement ? active : null
+      }
       current = resolved
       context = ctx
       const driverInstance = ensure()
@@ -216,9 +320,10 @@ export function driverRenderer(options: DriverRendererOptions = {}): GuideRender
       const permissions = step.allow ?? {}
       const merged = theme()
 
+      const reduced = prefersReducedMotion()
       const config: DriverConfig = {
-        animate: true,
-        duration: 220,
+        animate: !reduced,
+        duration: reduced ? 0 : 220,
         smoothScroll: true,
         allowClose: permissions.close !== false,
         allowScroll: false,
@@ -254,6 +359,7 @@ export function driverRenderer(options: DriverRendererOptions = {}): GuideRender
       }
       current = null
       context = null
+      restoreFocus()
     },
 
     destroy(): void {
@@ -266,6 +372,7 @@ export function driverRenderer(options: DriverRendererOptions = {}): GuideRender
       instance = null
       current = null
       context = null
+      restoreFocus()
     },
 
     /** 超时提醒之类的小气泡提示 */

@@ -41,8 +41,9 @@ jobs:
           node node_modules/typescript/bin/tsc -p packages/builder/tsconfig.json --noEmit
           node node_modules/typescript/bin/tsc -p packages/vue/tsconfig.json --noEmit
 
-      - name: 单元测试
-        run: node node_modules/vitest/vitest.mjs run
+      # 单元测试同时出覆盖率：低于 vitest.config.ts 里的阈值会让这一步失败
+      - name: 单元测试与覆盖率门禁
+        run: node node_modules/vitest/vitest.mjs run --coverage
 
       - name: 校验产物（IIFE 无模块语法、全局变量可用、无测试声明文件）
         run: node scripts/verify-iife.mjs

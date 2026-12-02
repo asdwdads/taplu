@@ -463,3 +463,21 @@
   font-size: 12px;
   line-height: 1.5;
 }
+
+/* 拖拽排序 */
+.tb-item {
+  cursor: grab;
+}
+
+.tb-item.is-dragging {
+  opacity: 0.5;
+}
+
+.tb-item.is-drop {
+  border-color: var(--taplu-primary, #2563eb);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.16);
+}
+
+.tb-item:active {
+  cursor: grabbing;
+}

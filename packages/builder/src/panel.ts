@@ -19,7 +19,13 @@ export interface PanelCore {
   select(index: number): void
   update(index: number, patch: Partial<GuideStep>): void
   move(index: number, delta: number): void
+  /** 拖拽排序：把 from 放到 to 的位置 */
+  moveTo(from: number, to: number): void
   remove(index: number): void
+  undo(): void
+  redo(): void
+  canUndo(): boolean
+  canRedo(): boolean
   setMeta(patch: { key?: string; name?: string; nextFlowKey?: string; nextRoute?: string; nextCarry?: boolean }): void
   addCentered(): void
   exportJson(): string
@@ -180,11 +186,18 @@ export function createPanel(core: PanelCore): Panel {
     btn.dataset.op = op
     return btn
   }
+  const undoBtn = mkAction('撤销', 'undo')
+  const redoBtn = mkAction('重做', 'redo')
+  undoBtn.disabled = true
+  redoBtn.disabled = true
+
   actions.append(
     mkAction('拾取锚点', 'pick', true),
     mkAction('居中步骤', 'add-centered'),
     mkAction('预览', 'preview'),
     mkAction('停止', 'stop'),
+    undoBtn,
+    redoBtn,
     mkAction('清空', 'clear'),
     mkAction('锚点健康度', 'toggle-hits'),
   )
@@ -261,9 +274,14 @@ export function createPanel(core: PanelCore): Panel {
       }
       ops.append(op('↑', 'up', index === 0), op('↓', 'down', index === core.draft.steps.length - 1), op('✕', 'remove'))
 
+      item.draggable = true
+      item.dataset.dragIndex = String(index)
       item.append(main, ops)
       list.append(item)
     })
+
+    undoBtn.disabled = !core.canUndo()
+    redoBtn.disabled = !core.canRedo()
 
     const link = core.draft.next
     if (link?.flowKey) {
@@ -543,6 +561,12 @@ export function createPanel(core: PanelCore): Panel {
       case 'stop':
         core.stop()
         return
+      case 'undo':
+        core.undo()
+        return
+      case 'redo':
+        core.redo()
+        return
       case 'clear':
         core.clear()
         return
@@ -583,6 +607,43 @@ export function createPanel(core: PanelCore): Panel {
       default:
         return
     }
+  })
+
+  // 拖拽排序：整行可拖，拖到另一行上时互换位置
+  let dragFrom = -1
+  list.addEventListener('dragstart', (event) => {
+    const item = (event.target as HTMLElement | null)?.closest<HTMLElement>('.tb-item')
+    if (!item) return
+    dragFrom = Number(item.dataset.dragIndex ?? '-1')
+    item.classList.add('is-dragging')
+    event.dataTransfer?.setData('text/plain', String(dragFrom))
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move'
+  })
+  list.addEventListener('dragover', (event) => {
+    const item = (event.target as HTMLElement | null)?.closest<HTMLElement>('.tb-item')
+    if (!item) return
+    event.preventDefault()
+    list.querySelectorAll('.tb-item.is-drop').forEach((el) => el.classList.remove('is-drop'))
+    item.classList.add('is-drop')
+  })
+  list.addEventListener('dragleave', (event) => {
+    const item = (event.target as HTMLElement | null)?.closest<HTMLElement>('.tb-item')
+    item?.classList.remove('is-drop')
+  })
+  list.addEventListener('drop', (event) => {
+    const item = (event.target as HTMLElement | null)?.closest<HTMLElement>('.tb-item')
+    if (!item) return
+    event.preventDefault()
+    item.classList.remove('is-drop')
+    const to = Number(item.dataset.dragIndex ?? '-1')
+    if (dragFrom >= 0 && to >= 0 && dragFrom !== to) core.moveTo(dragFrom, to)
+    dragFrom = -1
+  })
+  list.addEventListener('dragend', () => {
+    dragFrom = -1
+    list.querySelectorAll('.tb-item.is-dragging, .tb-item.is-drop').forEach((el) => {
+      el.classList.remove('is-dragging', 'is-drop')
+    })
   })
 
   renderMeta()

@@ -95,3 +95,21 @@
   outline: 2px solid var(--taplu-primary, #2563eb);
   outline-offset: 1px;
 }
+
+/* 气泡里的「跳过」与信息块在高对比度模式下也要有边框 */
+@media (forced-colors: active) {
+  .taplu-skip {
+    border: 1px solid ButtonText;
+  }
+}
+
+/* 系统设置「减少动态效果」时，driver.js 的过渡与动画一律关掉 */
+@media (prefers-reduced-motion: reduce) {
+  .driver-popover,
+  .driver-popover *,
+  .driver-overlay,
+  .driver-overlay * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
