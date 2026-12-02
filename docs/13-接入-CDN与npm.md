@@ -22,7 +22,7 @@
 <link rel="stylesheet" href="https://unpkg.com/@liuqinhang/taplu@0.1.0-dev.7/dist/taplu.css"
       integrity="sha384-b+fULtkUVOJhSddbFG/q506WECyl+z/1I3z2wDTV+/MI45b55fxdv3mneIjY2mni" crossorigin="anonymous">
 <script src="https://unpkg.com/@liuqinhang/taplu@0.1.0-dev.7/dist/taplu.iife.js"
-        integrity="sha384-N0YMVHhJ+IstnkLo4j2iYOcUg6DM8imvg+vA4+D+g9jXRPAuhUPfHmEa64RGlnAr" crossorigin="anonymous"></script>
+        integrity="sha384-qH+A1XT3GU8Gt5XJVfEXwT4a/CX2ACVdeMctJdu3YByTBw1agUxwB94+cH0F9zxV" crossorigin="anonymous"></script>
 ```
 
 加载后通过全局变量 `TapLu` 使用：
