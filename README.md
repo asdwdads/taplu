@@ -31,7 +31,7 @@
 
 ## 品牌标记
 
-标记由两部分构成：圆角高亮框表示「被引导高亮选中」，框内一枚脚印表示「踏进去」，右上圆点是步骤序号；合起来就是「点一下，就踏进去」。
+标记是一条三格步骤条：两侧是被引导走到的步骤，中间一格加高且为实色，表示「当前正教到第几步」。Tap + Lu 即「点一下，往前走一步」。几何全部落在 96 网格上：三根竖条 `宽 13 · 圆角 6.5`，柱心 16 / 48 / 80，中格高 45、两侧高 33 并取 45% 不透明度。
 
 矢量源与常用尺寸都在 `brand/`：`logo-mark.svg`（主标记，含框）、`logo-mark-plain.svg`（无框，16～24px 用）、`logo-mark-dark.svg`（深色底反白）、`logo-mark-mono.svg`（单色）、`logo-lockup.svg`（横排锁版）、`favicon.svg` / `favicon.ico` / `icon-16…512.png`。构造、尺寸档与误用示例见线上规范页 https://asdwdads.github.io/taplu/brand/spec.html ，源文件是 `brand/spec.html`。
 

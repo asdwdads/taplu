@@ -1,19 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 96" width="340" height="96" role="img" aria-label="TapLu 踏路">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 96" width="300" height="96" role="img" aria-label="TapLu 踏路">
   <title>TapLu 踏路</title>
-  <g transform="translate(-4 0)">
-    <rect x="18" y="10" width="60" height="72" rx="22" fill="#2563eb" opacity="0.06"/>
-  <rect x="18" y="10" width="60" height="72" rx="22" stroke="#2563eb" stroke-width="3" opacity="0.32"/>
-    <g transform="translate(48 52) rotate(-9)">
-      <ellipse cx="0" cy="-6" rx="13" ry="9.6" fill="#2563eb"/>
-      <ellipse cx="0" cy="4" rx="11" ry="11" fill="#2563eb"/>
-      <ellipse cx="-0.8" cy="15" rx="7.8" ry="8.6" fill="#2563eb"/>
-      <circle cx="-8.2" cy="-16.6" r="3.9" fill="#2563eb"/>
-      <circle cx="-2.4" cy="-19" r="3.4" fill="#2563eb"/>
-      <circle cx="3.8" cy="-18.6" r="3.0" fill="#2563eb"/>
-      <circle cx="9.6" cy="-15.8" r="2.6" fill="#2563eb"/>
-    </g>
-    <circle cx="79" cy="14" r="4.4" fill="#2563eb"/>
+  <g transform="translate(6 0) scale(0.82)">
+    <rect x="9.5" y="31.5" width="13" height="33" rx="6.5" fill="#2563eb" opacity="0.45"/>
+    <rect x="41.5" y="25.5" width="13" height="45" rx="6.5" fill="#2563eb"/>
+    <rect x="73.5" y="31.5" width="13" height="33" rx="6.5" fill="#2563eb" opacity="0.45"/>
   </g>
-  <text x="86" y="56" font-family="Segoe UI, Microsoft YaHei, system-ui, sans-serif" font-size="38" font-weight="700" letter-spacing="-1.2" fill="#0f172a">TapLu</text>
-  <text x="88" y="80" font-family="Segoe UI, Microsoft YaHei, system-ui, sans-serif" font-size="13" letter-spacing="7" fill="#8a93a3">踏 路</text>
+  <text x="94" y="56" font-family="Segoe UI, Microsoft YaHei, system-ui, sans-serif" font-size="38" font-weight="700" letter-spacing="-1.2" fill="#0f172a">TapLu</text>
+  <text x="96" y="80" font-family="Segoe UI, Microsoft YaHei, system-ui, sans-serif" font-size="13" letter-spacing="7" fill="#8a93a3">踏 路</text>
 </svg>
