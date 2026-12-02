@@ -45,8 +45,8 @@ importers:
   packages/builder:
     dependencies:
       '@liuqinhang/taplu':
-        specifier: 0.1.0-dev.5
-        version: 0.1.0-dev.5
+        specifier: workspace:*
+        version: link:../core
 
   packages/core:
     dependencies:
@@ -57,8 +57,8 @@ importers:
   packages/vue:
     dependencies:
       '@liuqinhang/taplu':
-        specifier: 0.1.0-dev.5
-        version: 0.1.0-dev.5
+        specifier: workspace:*
+        version: link:../core
     devDependencies:
       vue:
         specifier: ^3.5.13
@@ -449,9 +449,6 @@ packages:
 
   '@jridgewell/sourcemap-codec@1.6.0':
     resolution: {integrity: sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw==}
-
-  '@liuqinhang/taplu@0.1.0-dev.5':
-    resolution: {integrity: sha512-nH2/HRb0ng7fizEMYUDyJy4YTV7DKugi5VxSJOolPUoDcyEXILnJmodwKGxWhcWHs59V8jAinn4SZqD12Ybyaw==}
 
   '@rollup/rollup-android-arm-eabi@4.69.0':
     resolution: {integrity: sha512-LS/9cUA2Mta5bc6DznbN/drFwfcXwq6Qbdrm6AwTPtwybWcVHDleuguLlS9dVJU6r32JCX4nAHEuVj4N1BnARw==}
@@ -1640,10 +1637,6 @@ snapshots:
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
 
   '@jridgewell/sourcemap-codec@1.6.0': {}
-
-  '@liuqinhang/taplu@0.1.0-dev.5':
-    dependencies:
-      driver.js: 1.14.0
 
   '@rollup/rollup-android-arm-eabi@4.69.0':
     optional: true

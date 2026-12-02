@@ -32,7 +32,7 @@
     "taplu"
   ],
   "dependencies": {
-    "@liuqinhang/taplu": "0.1.0-dev.7"
+    "@liuqinhang/taplu": "workspace:*"
   },
   "publishConfig": {
     "access": "public"
