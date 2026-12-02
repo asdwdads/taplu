@@ -53,6 +53,27 @@ const ASSETS = {
   'vendor/react-dom.production.min.js': 'node_modules/react-dom/umd/react-dom.production.min.js'
 }
 
+/** 品牌资产：官网提供一份可直接下载的标记与站点图标（原始 SVG + 常用尺寸 PNG） */
+const BRAND = [
+  'favicon.svg',
+  'favicon.ico',
+  'logo-mark.svg',
+  'logo-mark-plain.svg',
+  'logo-mark-dark.svg',
+  'logo-mark-mono.svg',
+  'logo-lockup.svg',
+  'spec.html',
+  'brand-spec-1202.png',
+  'icon-16.png',
+  'icon-24.png',
+  'icon-32.png',
+  'icon-48.png',
+  'icon-64.png',
+  'icon-128.png',
+  'icon-180.png',
+  'icon-512.png'
+]
+
 /** 任意形式的包内产物引用 → 站点相对路径（按目标文件深度补 ../） */
 // 同时覆盖 `../packages/core/dist/`、`/packages/core/dist/` 与裸 `packages/core/dist/` 三种写法
 const PACKAGE_REF = /(?:\/|\.\.\/)*packages\/(core|builder|vue)\/dist\//g
@@ -99,6 +120,13 @@ async function main() {
 
   await mkdir(path.join(OUT, 'docs'), { recursive: true })
   await cp(path.join(ROOT, 'docs', 'llms.txt'), path.join(OUT, 'llms.txt'))
+
+  await mkdir(path.join(OUT, 'brand'), { recursive: true })
+  for (const name of BRAND) {
+    const from = path.join(ROOT, 'brand', name)
+    if (!existsSync(from)) continue
+    await cp(from, path.join(OUT, 'brand', name))
+  }
   await writeFile(path.join(OUT, '.nojekyll'), '')
   await writeFile(path.join(OUT, '404.html'), '<!doctype html><meta charset="utf-8"><title>页面不存在</title>' +
     '<p>该地址不存在，回到 <a href="./">首页</a>。</p>\n', 'utf8')

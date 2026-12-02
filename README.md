@@ -29,6 +29,12 @@
 
 线上站点由 `.github/workflows/pages.yml` 在每次推送时构建并发布，来源是 `apps/demo/` 的演示页与三包产物，站点入口见 `scripts/build-site.mjs`；构建方式、校验清单与子路径注意事项见 [docs/14-部署-GitHubPages.md](docs/14-部署-GitHubPages.md)。
 
+## 品牌标记
+
+标记由两部分构成：圆角高亮框表示「被引导高亮选中」，框内一枚脚印表示「踏进去」，右上圆点是步骤序号；合起来就是「点一下，就踏进去」。
+
+矢量源与常用尺寸都在 `brand/`：`logo-mark.svg`（主标记，含框）、`logo-mark-plain.svg`（无框，16～24px 用）、`logo-mark-dark.svg`（深色底反白）、`logo-mark-mono.svg`（单色）、`logo-lockup.svg`（横排锁版）、`favicon.svg` / `favicon.ico` / `icon-16…512.png`。构造、尺寸档与误用示例见线上规范页 https://asdwdads.github.io/taplu/brand/spec.html ，源文件是 `brand/spec.html`。
+
 ---
 
 ## 这是什么
