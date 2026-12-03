@@ -56,8 +56,8 @@
         <h2 id="start">快速接入</h2>
         <p>提供两种产物形态，功能一致，任选一种。</p>
         <h3>方式一：一个 <code>&lt;script&gt;</code>（无需构建工具）</h3>
-        <pre><code>&lt;link rel="stylesheet" href="https://unpkg.com/@liuqinhang/taplu@0.1.1/dist/taplu.css"&gt;
-&lt;script src="https://unpkg.com/@liuqinhang/taplu@0.1.1/dist/taplu.iife.js"&gt;&lt;/script&gt;
+        <pre><code>&lt;link rel="stylesheet" href="https://unpkg.com/@liuqinhang/taplu@0.1.2/dist/taplu.css"&gt;
+&lt;script src="https://unpkg.com/@liuqinhang/taplu@0.1.2/dist/taplu.iife.js"&gt;&lt;/script&gt;
 &lt;script&gt;
   const flow = await (await fetch('/guides/publish.json')).json()
   const guide = TapLu.createGuide({
@@ -159,10 +159,10 @@ guide.on('end', ({ flowKey, reason }) =&gt; {})</code></pre>
 
         <h2 id="builder">配置台</h2>
         <p>无需手写 JSON 时，可将配置台挂载到自身页面上：点击「拾取元素」→ 点击页面元素 → 填写标题与正文 → 预览 → 导出。</p>
-        <pre><code>&lt;link rel="stylesheet" href="https://unpkg.com/@liuqinhang/taplu@0.1.1/dist/taplu.css"&gt;
-&lt;link rel="stylesheet" href="https://unpkg.com/@liuqinhang/builder@0.1.1/dist/builder.css"&gt;
-&lt;script src="https://unpkg.com/@liuqinhang/taplu@0.1.1/dist/taplu.iife.js"&gt;&lt;/script&gt;
-&lt;script src="https://unpkg.com/@liuqinhang/builder@0.1.1/dist/builder.iife.js"&gt;&lt;/script&gt;
+        <pre><code>&lt;link rel="stylesheet" href="https://unpkg.com/@liuqinhang/taplu@0.1.2/dist/taplu.css"&gt;
+&lt;link rel="stylesheet" href="https://unpkg.com/@liuqinhang/builder@0.1.2/dist/builder.css"&gt;
+&lt;script src="https://unpkg.com/@liuqinhang/taplu@0.1.2/dist/taplu.iife.js"&gt;&lt;/script&gt;
+&lt;script src="https://unpkg.com/@liuqinhang/builder@0.1.2/dist/builder.iife.js"&gt;&lt;/script&gt;
 &lt;script&gt;
   TapLuBuilder.createBuilder({ name: '发布一条查分', key: 'publish' })
 &lt;/script&gt;</code></pre>

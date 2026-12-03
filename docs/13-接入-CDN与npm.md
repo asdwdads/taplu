@@ -8,20 +8,20 @@
 | 项目 | 值 |
 | --- | --- |
 | 包名 | `@liuqinhang/taplu` |
-| 版本 | `0.1.1` |
-| 标签 | `latest` 指向 `0.1.1` |
+| 版本 | `0.1.2` |
+| 标签 | `latest` 指向 `0.1.2` |
 | 许可 | Apache-2.0 |
 | 产物 | `dist/taplu.iife.js`（全局变量 `TapLu`）、`dist/taplu.mjs`、`dist/taplu.cjs`、`dist/taplu.css`、`dist/index.d.ts` |
 
-`0.1.1` 是当前版本，`latest` 指向它。相对 `0.1.0` 的改动只有一处：`createGuide()` 不传 `renderer` 时默认使用内置 driver.js 渲染器，照最小示例抄写即可看到引导。
+`0.1.2` 是当前版本，`latest` 指向它。相对 `0.1.1` 的改动集中在健壮性：新增 `validateFlow()` 在播放前检查流程，`validate: 'strict'` 时不通过直接拒播；配置台在保存与导入前自动跑同一套检查并把问题列在面板里；锚点支持 shadow DOM 内部、没有可见尺寸时按 `onMiss` 降级；同一页面两处引导、以及多标签页同播同一流程时会互相让出（后者记 `interrupted`，不计入「看过」）；手机端把气泡按钮放大到 40px 触屏目标；管理端新增可选的保存版本校验（`saveRecordVersioned`），用于多人编辑同一条时拦住覆盖。
 
 ## 二、CDN 引入（HTML 模板直接用）
 
 ```html
-<link rel="stylesheet" href="https://unpkg.com/@liuqinhang/taplu@0.1.1/dist/taplu.css"
-      integrity="sha384-b+fULtkUVOJhSddbFG/q506WECyl+z/1I3z2wDTV+/MI45b55fxdv3mneIjY2mni" crossorigin="anonymous">
-<script src="https://unpkg.com/@liuqinhang/taplu@0.1.1/dist/taplu.iife.js"
-        integrity="sha384-zl1jV1g+2Qf7eWwWno7l5TgZPUfYeb2vsq4FHQ+1kRjSA7qe84mdGbVzWb8fwrVI" crossorigin="anonymous"></script>
+<link rel="stylesheet" href="https://unpkg.com/@liuqinhang/taplu@0.1.2/dist/taplu.css"
+      integrity="sha384-DXApXm/Lxl0YZcPcoTqX9Vdal6ju/qBTyhNsrea9wN3WOZOSPivZ6QAp/uyaY7Fn" crossorigin="anonymous">
+<script src="https://unpkg.com/@liuqinhang/taplu@0.1.2/dist/taplu.iife.js"
+        integrity="sha384-jCUtg7aRORXdC9yrgwPpzJJyBW2S5FeCDfW1RQ+QrgU2ySdVTNOQxjl2ZcIz8jQk" crossorigin="anonymous"></script>
 ```
 
 加载后通过全局变量 `TapLu` 使用：
@@ -48,7 +48,7 @@ const guide = TapLu.createGuide({
 guide.start('publish-query');
 ```
 
-固定版本号是刻意的：`@0.1.1` 之后的 CDN 内容不会随之变化，配合 `integrity` 校验可避免上游更新导致页面行为漂移。升级时同时改版本号与 `integrity`。
+固定版本号是刻意的：`@0.1.2` 之后的 CDN 内容不会随之变化，配合 `integrity` 校验可避免上游更新导致页面行为漂移。升级时同时改版本号与 `integrity`。
 
 ## 三、npm 引入
 
@@ -75,9 +75,9 @@ import { useGuide } from '@liuqinhang/vue'
 
 | 包 | 版本 | 用途 |
 | --- | --- | --- |
-| `@liuqinhang/taplu` | 0.1.1 | 播放内核 |
-| `@liuqinhang/builder` | 0.1.1 | 可视化配置台（点元素生成步骤） |
-| `@liuqinhang/vue` | 0.1.1 | Vue 3 适配层 |
+| `@liuqinhang/taplu` | 0.1.2 | 播放内核 |
+| `@liuqinhang/builder` | 0.1.2 | 可视化配置台（点元素生成步骤） |
+| `@liuqinhang/vue` | 0.1.2 | Vue 3 适配层 |
 
 ## 四、两个接入时容易踩的点
 
@@ -90,7 +90,7 @@ import { useGuide } from '@liuqinhang/vue'
 在浏览器控制台执行：
 
 ```js
-TapLu.version                 // 应输出 0.1.1
+TapLu.version                 // 应输出 0.1.2
 typeof TapLu.createGuide      // 'function'
 ```
 
@@ -107,8 +107,8 @@ CDN 路径的实测截图见 `docs/assets/cdn-smoke-1201-1845.png`：该页的�
 点元素的先后顺序就是步骤顺序，草稿自动存在浏览器本机，刷新不丢；填完点「导出 JSON」拿走。
 
 ```html
-<link rel="stylesheet" href="https://unpkg.com/@liuqinhang/builder@0.1.1/dist/builder.css">
-<script src="https://unpkg.com/@liuqinhang/builder@0.1.1/dist/builder.iife.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/@liuqinhang/builder@0.1.2/dist/builder.css">
+<script src="https://unpkg.com/@liuqinhang/builder@0.1.2/dist/builder.iife.js"></script>
 <script>
   TapLuBuilder.createBuilder({ name: '发布一条查询', key: 'publish-query' });
 </script>
