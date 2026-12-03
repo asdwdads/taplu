@@ -31,14 +31,7 @@
       },
       "content": {
         "title": "第一步：上传名单",
-        "body": "支持 xls / xlsx / csv，单个文件不超过 10MB，第一行作为表头。表头中的列名在配置查询条件时可以直接勾选。",
-        "blocks": [
-          {
-            "type": "image",
-            "src": "./assets/upload.svg",
-            "alt": "表格上传示意"
-          }
-        ]
+        "body": "支持 xls / xlsx / csv，单个文件不超过 10MB，第一行作为表头。表头中的列名在配置查询条件时可以直接勾选。"
       },
       "highlight": {
         "padding": 6,

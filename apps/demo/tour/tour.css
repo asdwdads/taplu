@@ -478,3 +478,9 @@ table.roster td.mono {
     flex-wrap: wrap;
   }
 }
+
+/* 引导进行中隐藏重播按钮：手机上它会盖住气泡的主按钮 */
+body.guiding .demo-fab {
+  opacity: 0;
+  pointer-events: none;
+}

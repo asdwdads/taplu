@@ -47,7 +47,13 @@
         })
         window.demoGuide = guide
 
+        guide.on('step', function () {
+          // 引导进行中先收起重播按钮：手机上它会和气泡的「下一步」叠在一起
+          document.body.classList.add('guiding')
+        })
+
         guide.on('end', function (result) {
+          document.body.classList.remove('guiding')
           document.body.setAttribute('data-guide-state', result.reason)
         })
 

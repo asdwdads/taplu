@@ -113,3 +113,28 @@
     animation: none !important;
   }
 }
+
+/* 手机屏：driver.js 的按钮缺省只有 23px 高，手指点「下一步」容易点空。
+   触屏目标按 40px 高、72px 宽兜底，关闭按钮同样放大到 32×32。 */
+@media (max-width: 640px) {
+  .driver-popover {
+    max-width: calc(100vw - 32px);
+  }
+
+  .driver-popover-footer button {
+    min-height: 40px;
+    min-width: 72px;
+    padding: 8px 14px;
+    font-size: 14px;
+  }
+
+  .driver-popover-footer {
+    gap: 8px;
+  }
+
+  .driver-popover-close-btn {
+    width: 32px;
+    height: 32px;
+    line-height: 30px;
+  }
+}
