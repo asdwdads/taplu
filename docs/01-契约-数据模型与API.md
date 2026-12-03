@@ -649,8 +649,18 @@ else                        -> 跳过这一步（continueOnMiss）
 - `safeQuery` 必须使用 try/catch，非法选择器不得抛到宿主。
 - 元素必须可见：判定只依据 `isConnected`、`display`、`visibility`，**不依据 `getBoundingClientRect`**（jsdom 无布局，以 rect 判定会把所有元素判为不可见，导致单元测试与 SSR 预览全部失效）。
 - 元素可能在 iframe 内：同源 iframe 需把 `document` 替换为 iframe 的 document 后再查询（内核原生支持）。
+- 元素可能在 shadow root 内：`document.querySelector` 穿不过 shadow 边界，因此本层查不到时**继续进入页面里的 shadow root 递归查找**（最多 200 个 shadow root，可关闭：`resolveTarget(target, { deep: false })`）。本层命中就停，不会为了找影子里的元素而改变原有优先级。
+- 元素可能没有可见面积：0×0、被 `overflow: hidden` 祖先裁到框外、父级高度塌陷。这类锚点高亮出来只是一个点，气泡位置也算不准，因此按「锚点不可用」走 `onMiss`。判定只在页面有真实布局时进行（整页 `getBoundingClientRect` 全为 0 时视为无布局，直接跳过——jsdom 与预渲染环境不会被误判）。
 - 元素可能在尚未打开的弹窗内：支持 `waitForElement`（`advance` 之前最多等待 N 秒）。
 - 命中时若使用了非第一级选择器，**同样上报**（`reportHit`，携带 `hitLevel`），该信号表示需要补充 `data-guide`，见 7.2。
+
+### 7.0 同一页面只放一处引导
+
+两处引导同时播放时，两套遮罩会互相盖住，用户的点击会先被上面那层吃掉，表现是「点了没反应」。因此内核默认占屏：
+
+- 新的引导开始播放时，先把页面上其它正在播放的实例以 `closed` 结束，再接管屏幕；
+- 想自己管（例如同一页面不同区域的两条互不相干的引导）：`createGuide({ exclusive: false })`；
+- 结束、跳过、关闭都会释放占用，不留残影。
 
 ### 7.1 拾取器（反向操作）
 

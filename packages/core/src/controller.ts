@@ -96,6 +96,54 @@ const EVENT_NAMES: Record<string, string[]> = {
   navigate: ['popstate', 'hashchange'],
 }
 
+/**
+ * 页面是否有真实布局。
+ * jsdom 里所有 getBoundingClientRect 都是 0，若据此判「元素不可见」，测试与 SSR 预渲染会全线误判，
+ * 所以先确认整页有尺寸，再对单个元素下结论。
+ */
+function hasLayout(): boolean {
+  const body = typeof document === 'undefined' ? null : document.body
+  if (!body || typeof body.getBoundingClientRect !== 'function') return false
+  const rect = body.getBoundingClientRect()
+  return rect.width > 0 || rect.height > 0
+}
+
+/** 元素被某个 overflow: hidden/clip 的祖先裁到外面去了吗 */
+function clippedAway(element: Element): boolean {
+  const view = element.ownerDocument?.defaultView
+  if (!view) return false
+  const rect = element.getBoundingClientRect()
+  const x = rect.left + rect.width / 2
+  const y = rect.top + rect.height / 2
+  let node: Element | null = element.parentElement
+  for (let depth = 0; node && depth < 32; depth += 1) {
+    const style = view.getComputedStyle(node)
+    const overflow = `${style.overflow} ${style.overflowX} ${style.overflowY}`
+    if (overflow.includes('hidden') || overflow.includes('clip')) {
+      const box = node.getBoundingClientRect()
+      if (x < box.left || x > box.right || y < box.top || y > box.bottom) return true
+    }
+    node = node.parentElement
+    if (!node) {
+      // 走到 shadow 边界就停：跨边界的高亮由渲染层自己处理
+      break
+    }
+  }
+  return false
+}
+
+/** 元素在页面上是否占着可见面积：0×0 或被裁掉的锚点高亮出来只是一个点，气泡位置也算不准 */
+function hasBox(element: Element): boolean {
+  if (!hasLayout()) return true
+  if (typeof element.getBoundingClientRect !== 'function') return true
+  const rect = element.getBoundingClientRect()
+  if (rect.width <= 0 || rect.height <= 0) return false
+  return !clippedAway(element)
+}
+
+/** 同一页面同时只该有一处引导：两套遮罩互相盖住，用户的点击会先被上面那层吃掉 */
+const liveGuides = new Set<() => void>()
+
 export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
   const store: GuideStore = options.store ?? createMemoryStore()
   const renderer: GuideRenderer | null = options.renderer ?? null
@@ -312,7 +360,25 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
     }
   }
 
+  /** 被同一页面的另一处引导接管：安静收起来，别丢下第二套遮罩 */
+  function haltSelf(): void {
+    if (!active) return
+    log('同一页面已有另一处引导开始播放，本处停止')
+    finish('closed')
+  }
+
+  /** 开始播放前占住屏幕：先把页面上其它正在播的引导收起来 */
+  function claimScreen(): void {
+    if (options.exclusive === false) return
+    for (const halt of Array.from(liveGuides)) {
+      if (halt === haltSelf) continue
+      halt()
+    }
+    liveGuides.add(haltSelf)
+  }
+
   function finish(reason: 'done' | 'skipped' | 'closed' | 'error' | 'route'): void {
+    liveGuides.delete(haltSelf)
     const finished = flow
     const key = finished?.key ?? ''
     active = false
@@ -523,23 +589,31 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
       }
     }
 
-    const renderUnsafe = (value: ResolvedStep): void => {
+    const renderUnsafe = (resolved: ResolvedStep): void => {
+      let value = resolved
       const onMissPolicy = step.onMiss ?? 'skip'
 
-      if (!value.element && step.target) {
-        reportMiss(value, '全部候选落空')
+      /** 锚点不可用时的统一降级；返回 false 表示已经接力到别处，本步不必继续渲染 */
+      const degrade = (reason: string): boolean => {
+        reportMiss(value, reason)
         if (onMissPolicy === 'abort' || options.continueOnMiss === false) {
           finish('error')
-          return
+          return false
         }
         if (onMissPolicy === 'skip') {
           const nextIndex = target + 1
           if (nextIndex >= steps.length) finish('done')
           else show(nextIndex)
-          return
+          return false
         }
-        // center：锚点缺失时仍展示文案，居中显示
+        // center：锚点缺失时仍展示文案，居中显示；命中顺位一并清掉，免得统计里算成命中
+        value = { ...value, element: null, hitLevel: -1 }
+        return true
       }
+
+      if (!value.element && step.target && !degrade('全部候选落空')) return
+      // 元素找得到，但一个像素都不占（0×0、被 overflow 裁掉、父级高度塌陷）
+      if (value.element && !hasBox(value.element) && !degrade('元素没有可见尺寸')) return
 
       // 记录命中顺位：首选候选失效、改由后续候选命中时，页面表现无差异，仅上报数据可见
       if (value.element && value.hitLevel >= 0) reportHit(value)
@@ -657,6 +731,7 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
     flow = loaded
     index = from
     active = true
+    claimScreen()
     branchNext = null
     visited = 0
     emit({ type: 'change', state: snapshot() })

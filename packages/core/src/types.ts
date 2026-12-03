@@ -363,6 +363,8 @@ export interface GuideInstanceOptions {
   continueOnMiss?: boolean
   /** 等待锚点元素出现的最长时间，缺省 3000ms */
   waitForElementMs?: number
+  /** 同一页面是否只允许一处引导，缺省 true；关掉就会出现两套遮罩互相盖住 */
+  exclusive?: boolean
   /** 锚点查找的根节点，缺省 document */
   root?: ParentNode
   /** 跨页续播记录的存放处，缺省 sessionStorage，窗口 30 分钟 */

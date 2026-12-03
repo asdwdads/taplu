@@ -22,6 +22,8 @@ export interface ResolveResult {
 export interface ResolveOptions {
   /** 解析起点，缺省 document */
   root?: ParentNode
+  /** 是否在常规查询落空后进入页面里的 shadow root 继续找，缺省 true */
+  deep?: boolean
   /** 调试输出 */
   onDebug?: (message: string) => void
 }
@@ -143,6 +145,38 @@ function describe(selector: GuideSelector): string {
   return `${selector.kind}:${selector.expr}${selector.scope ? ` (scope ${selector.scope})` : ''}`
 }
 
+const SHADOW_ROOTS_LIMIT = 200
+
+/**
+ * 收集起点以下的 shadow root。
+ * 宿主用 Web Components 时，锚点常住在 shadow root 里，而 `document.querySelector` 穿不过去——
+ * 这类页面上一到那种步骤就整步落空，看起来像「引导坏了」，实际是查不到。
+ */
+function shadowRootsBelow(root: ParentNode, budget = SHADOW_ROOTS_LIMIT): ShadowRoot[] {
+  const found: ShadowRoot[] = []
+  const hosts = safeQueryAll(root, '*')
+  for (const host of hosts) {
+    if (found.length >= budget) break
+    const shadow = (host as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot
+    if (!shadow) continue
+    found.push(shadow)
+    if (found.length >= budget) break
+    found.push(...shadowRootsBelow(shadow, budget - found.length))
+  }
+  return found
+}
+
+/** 先在起点本层查，落空再进 shadow root 里查；命中即止 */
+function searchCandidates(selector: GuideSelector, root: ParentNode, deep: boolean): Element[] {
+  const direct = queryAllBySelector(selector, root)
+  if (direct.length > 0 || !deep) return direct
+  for (const shadow of shadowRootsBelow(root)) {
+    const hit = queryAllBySelector(selector, shadow)
+    if (hit.length > 0) return hit
+  }
+  return []
+}
+
 /** 候选列表兜底：target 写坏时当空数组处理，不让一条脏数据打断整次播放 */
 function listCandidates(target: GuideTarget | null | undefined): GuideSelector[] {
   const list = target?.candidates
@@ -176,11 +210,12 @@ function checkCount(target: GuideTarget, count: number): boolean {
  */
 export function resolveTarget(target: GuideTarget, options: ResolveOptions = {}): ResolveResult {
   const root = options.root ?? document
+  const deep = options.deep !== false
   const tried: string[] = []
 
   for (const selector of ordered(listCandidates(target))) {
     tried.push(describe(selector))
-    const matches = queryAllBySelector(selector, root)
+    const matches = searchCandidates(selector, root, deep)
 
     if (matches.length === 0) {
       options.onDebug?.(`未命中 ${describe(selector)}`)
