@@ -5,6 +5,7 @@ import {
   pickElement,
   summarizeHits,
   toStep,
+  validateFlow,
   version as coreVersion,
   type GuideFlow,
   type GuideHitReport,
@@ -494,18 +495,28 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
       const flow = toFlow(draft)
       return JSON.stringify(flow, null, 2)
     },
+    /** 草稿的播放前检查：错误表示「这一步一定播不出来」，提醒表示「能播，但多半不是本意」 */
+    validate() {
+      return validateFlow(toFlow(draft))
+    },
     importJson(text: string) {
       try {
         const flow = JSON.parse(text) as GuideFlow
         if (!flow || typeof flow !== 'object' || !Array.isArray(flow.steps)) {
           return 'JSON 中缺少 steps 数组，不是有效的 GuideFlow'
         }
+        // 导入照旧进行（作者可能先导入再修），但把结构问题直接说出来
+        const check = validateFlow(flow)
         remember()
         draft = fromFlow(flow)
         selected = 0
         persist()
         panel.refresh()
         emit('change', toFlow(draft))
+        if (check.errors.length > 0) {
+          const first = check.errors[0] as { path: string; message: string }
+          return `已导入，但有 ${check.errors.length} 处问题：${first.path || '(根)'}：${first.message}`
+        }
         return null
       } catch (error) {
         return `解析失败：${(error as Error).message}`
@@ -592,9 +603,19 @@ export function createBuilder(options: BuilderOptions = {}): BuilderInstance {
         emit('export', flow)
         return
       }
+      // 保存前跑一次检查：草稿允许有问题（作者可能分几次写完），但必须让问题当场可见
+      const check = validateFlow(flow)
+      const problems = check.errors.length
+      const hints = check.warnings.length
       try {
         await options.onSave(flow)
-        panel.notice('已保存')
+        if (problems > 0) {
+          panel.notice(`已保存，但有 ${problems} 处会播不出来的问题，见上方「保存前检查」`, 'error')
+        } else if (hints > 0) {
+          panel.notice(`已保存（${hints} 条提醒）`)
+        } else {
+          panel.notice('已保存')
+        }
         emit('save', flow)
       } catch (error) {
         panel.notice(`保存失败：${(error as Error).message}`, 'error')

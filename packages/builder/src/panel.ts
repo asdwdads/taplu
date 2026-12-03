@@ -1,4 +1,4 @@
-import { hitLevelLabel, type GuideStep, type HitStatsRow } from '@liuqinhang/taplu'
+import { hitLevelLabel, type FlowValidation, type GuideStep, type HitStatsRow } from '@liuqinhang/taplu'
 import { stepLabel, targetLabel, type BuilderDraft } from './draft'
 
 /**
@@ -31,6 +31,8 @@ export interface PanelCore {
   save(): Promise<void>
   addCentered(): void
   exportJson(): string
+  /** 草稿的播放前检查，用于在保存前把结构问题摆出来 */
+  validate(): FlowValidation
   /** 生成可直接粘贴进页面的接入片段（含 CDN 标签与启动代码） */
   snippet(): string
   importJson(text: string): string | null
@@ -184,6 +186,14 @@ export function createPanel(core: PanelCore, options: { floating?: boolean } = {
     nextBox,
   )
 
+  // 保存前检查：错误＝这一步一定播不出来，提醒＝能播但多半不是本意。
+  // 常驻在名称区下方，作者改一处就能看见它减少，不必等到保存失败。
+  const issues = mk('div', 'tb-issues')
+  issues.hidden = true
+  const issuesHead = mk('div', 'tb-issues-head')
+  const issuesBody = mk('ul', 'tb-issues-list')
+  issues.append(issuesHead, issuesBody)
+
   const actions = mk('div', 'tb-actions')
   const mkAction = (label: string, op: string, primary = false): HTMLButtonElement => {
     const btn = mk('button', primary ? 'tb-btn primary' : 'tb-btn', label)
@@ -245,7 +255,7 @@ export function createPanel(core: PanelCore, options: { floating?: boolean } = {
   hitsActions.append(clearHitsBtn)
   hitsBox.append(hitsHint, hitsBody, hitsActions)
 
-  root.append(head, meta, actions, notice, list, form, hitsBox, jsonBox)
+  root.append(head, meta, issues, actions, notice, list, form, hitsBox, jsonBox)
 
   let formIndex = -1
 
@@ -488,6 +498,7 @@ export function createPanel(core: PanelCore, options: { floating?: boolean } = {
 
   const touch = (): void => {
     renderList()
+    renderIssues()
     renderJson()
   }
 
@@ -520,8 +531,36 @@ export function createPanel(core: PanelCore, options: { floating?: boolean } = {
     }
   }
 
+  const renderIssues = (): void => {
+    const result = core.validate()
+    const errors = result.errors
+    const warnings = result.warnings
+    issuesBody.textContent = ''
+    const total = errors.length + warnings.length
+    if (total === 0) {
+      issues.hidden = true
+      return
+    }
+    issues.hidden = false
+    issues.classList.toggle('has-error', errors.length > 0)
+    issuesHead.textContent = errors.length > 0
+      ? `保存前检查：${errors.length} 处会播不出来${warnings.length > 0 ? `，另有 ${warnings.length} 条提醒` : ''}`
+      : `保存前检查：${warnings.length} 条提醒`
+    // 只列前 4 条：面板窄，问题再多也不该把整页顶下去
+    for (const issue of [...errors, ...warnings].slice(0, 4)) {
+      const item = mk('li', 'tb-issue')
+      item.append(
+        mk('code', 'tb-issue-path', issue.path || '(根)'),
+        mk('span', 'tb-issue-text', issue.message),
+      )
+      issuesBody.append(item)
+    }
+    if (total > 4) issuesBody.append(mk('li', 'tb-issue tb-issue-more', `还有 ${total - 4} 条，导出 JSON 后用 validateFlow() 查看全部`))
+  }
+
   const refresh = (): void => {
     renderMeta()
+    renderIssues()
     renderList()
     if (formIndex !== core.selected || form.childElementCount === 0) renderForm()
     renderHits()

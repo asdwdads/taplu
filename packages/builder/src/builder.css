@@ -533,3 +533,58 @@
 .tb-item:active {
   cursor: grabbing;
 }
+
+/* 保存前检查：错误用红、提醒用黄；常驻在名称区下方 */
+.taplu-builder .tb-issues {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid #fcd34d;
+  border-radius: 8px;
+  background: #fffbeb;
+}
+
+.taplu-builder .tb-issues.has-error {
+  border-color: #fca5a5;
+  background: #fef2f2;
+}
+
+.taplu-builder .tb-issues-head {
+  font-size: 12px;
+  font-weight: 600;
+  color: #b45309;
+  margin-bottom: 4px;
+}
+
+.taplu-builder .tb-issues.has-error .tb-issues-head {
+  color: #b91c1c;
+}
+
+.taplu-builder .tb-issues-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+
+.taplu-builder .tb-issue {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #4b5563;
+  display: grid;
+  gap: 1px;
+}
+
+.taplu-builder .tb-issue-path {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: #6b7280;
+}
+
+.taplu-builder .tb-issues.has-error .tb-issue-path {
+  color: #b91c1c;
+}
+
+.taplu-builder .tb-issue-more {
+  color: #9ca3af;
+}
