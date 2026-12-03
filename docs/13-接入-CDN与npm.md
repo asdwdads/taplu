@@ -15,6 +15,18 @@
 
 `0.1.2` 是当前版本，`latest` 指向它。相对 `0.1.1` 的改动集中在健壮性：新增 `validateFlow()` 在播放前检查流程，`validate: 'strict'` 时不通过直接拒播；配置台在保存与导入前自动跑同一套检查并把问题列在面板里；锚点支持 shadow DOM 内部、没有可见尺寸时按 `onMiss` 降级；同一页面两处引导、以及多标签页同播同一流程时会互相让出（后者记 `interrupted`，不计入「看过」）；手机端把气泡按钮放大到 40px 触屏目标；管理端新增可选的保存版本校验（`saveRecordVersioned`），用于多人编辑同一条时拦住覆盖。
 
+### 0.1.2 发布核对（2026-12-03）
+
+| 项目 | 结果 |
+| --- | --- |
+| 三包 `latest` / `next` | 均指向 `0.1.2` |
+| unpkg `taplu.iife.js` | 200，运行时 `TapLu.version === '0.1.2'`，`validateFlow` 可用，导出 34 项 |
+| unpkg `taplu.css` / `builder.iife.js` / `vue.iife.js` | 200（10429 / 111017 / 1601 字节） |
+| 下方 CDN 片段的 `integrity` | 与 unpkg 实际文件逐字节校验一致 |
+| 文档站 | `https://asdwdads.github.io/taplu/`、`api.html`、`docs.html`、`builder.html` 均 200 |
+
+发布时三条经验：npm 对 `publish` 返回 `202 Accepted` 时不代表失败，版本在约一分钟后才可从 registry 读到，立刻 `404` 属正常；账号开启发布强制 2FA 时，token 必须勾选「Bypass two-factor authentication」；unpkg 的索引比 registry 慢，`Package version not found` 通常等 2–10 分钟自行消失。
+
 ## 二、CDN 引入（HTML 模板直接用）
 
 ```html
