@@ -55,6 +55,10 @@ export type { PickModeOptions, ResolvePickTargetOptions } from './picker/pick'
 export { describeTarget, toStep, suggestStepId, looksGeneratedId } from './picker/target'
 export type { PickOptions, PickedElement } from './picker/target'
 
+/* 流程校验：播放前检查手写或模型生成的 JSON，避免「安静地什么都不发生」 */
+export { validateFlow, formatIssues } from './validate'
+export type { FlowIssue, FlowIssueLevel, FlowValidation } from './validate'
+
 /* 候选选择器解析：自定义渲染层或进行断链诊断时直接使用 */
 export { resolveTarget, waitForTarget, matchesExpect, isVisible } from './resolver'
 export type { ResolveOptions, ResolveResult, WaitOptions } from './resolver'

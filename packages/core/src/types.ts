@@ -373,6 +373,13 @@ export interface GuideInstanceOptions {
   autoResume?: boolean
   /** 分支条件的求值上下文，例如 { role: 'teacher', plan: 'pro' } */
   context?: Record<string, unknown>
+  /**
+   * 播放前的流程校验强度，缺省 warn：
+   * - off：完全不校验（旧行为）
+   * - warn：有阻断性问题时在控制台打印，仍然尝试播放
+   * - strict：有阻断性问题时拒绝播放并触发 onError（适合「JSON 由人/模型手写」的场景）
+   */
+  validate?: 'off' | 'warn' | 'strict'
   onMiss?: (report: GuideMissReport) => void
   onError?: (error: Error) => void
 }

@@ -281,7 +281,22 @@ if (picked) {
 
 ---
 
-## 能做什么
+## 手写 JSON 时的自检
+
+引导写错时最糟的结果不是报错，而是**安静地什么都不发生**：选择器拼错就整步跳过，事件名拼错就永远等不到，步骤 id 重复就悄悄覆盖。`validateFlow()` 在播放前把这类问题指出来，每条都带位置：
+
+```js
+const result = TapLu.validateFlow(json)
+if (!result.ok) console.warn(TapLu.formatIssues(result))
+// [错误] steps[2].advance.action：mode 是 action 时必须提供 action，否则这一步永远等不到推进
+// [提醒] steps[1].target.candidates[0].expr：kind 是 attr 时，expr 要写成属性选择器，例如 [data-guide="upload"]
+```
+
+播放时也可以让内核自己把关：`createGuide({ validate: 'strict' })` 遇到阻断性问题直接拒播并触发 `onError`；缺省 `warn` 只打印、仍然尝试播放；`off` 关闭校验。
+
+校验能拦住「结构写错」，拦不住「语义写错」——`[data-guide="uplod"]` 拼错一个字母在语法上完全合法，只能靠锚点健康度与页面回归发现。
+
+---
 
 | 能力 | 状态 |
 |---|---|

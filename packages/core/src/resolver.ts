@@ -143,9 +143,17 @@ function describe(selector: GuideSelector): string {
   return `${selector.kind}:${selector.expr}${selector.scope ? ` (scope ${selector.scope})` : ''}`
 }
 
+/** 候选列表兜底：target 写坏时当空数组处理，不让一条脏数据打断整次播放 */
+function listCandidates(target: GuideTarget | null | undefined): GuideSelector[] {
+  const list = target?.candidates
+  return Array.isArray(list) ? list : []
+}
+
 /** 候选链按 weight 降序排队；weight 相同则保持作者书写顺序 */
 function ordered(candidates: GuideSelector[]): GuideSelector[] {
   return candidates
+    // 手写 JSON 里 candidates 可能混进 null 或字符串，先剔掉再排序
+    .filter((selector): selector is GuideSelector => typeof selector === 'object' && selector !== null)
     .map((selector, index) => ({ selector, index }))
     .sort((left, right) => {
       const diff = (right.selector.weight ?? DEFAULT_WEIGHT) - (left.selector.weight ?? DEFAULT_WEIGHT)
@@ -170,7 +178,7 @@ export function resolveTarget(target: GuideTarget, options: ResolveOptions = {})
   const root = options.root ?? document
   const tried: string[] = []
 
-  for (const selector of ordered(target.candidates ?? [])) {
+  for (const selector of ordered(listCandidates(target))) {
     tried.push(describe(selector))
     const matches = queryAllBySelector(selector, root)
 

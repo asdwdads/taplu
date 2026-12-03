@@ -2,6 +2,7 @@ import { matchBranch } from './branch'
 import { routeMatches, createContinuationStore } from './continuation'
 import { resolveTarget, waitForTarget } from './resolver'
 import { createMemoryStore } from './store/memory'
+import { formatIssues, validateFlow } from './validate'
 import type {
   ContinuationStore,
   GuideEventHandler,
@@ -199,8 +200,35 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
 
   function fail(error: unknown): void {
     const normalized = error instanceof Error ? error : new Error(String(error))
-    options.onError?.(normalized)
+    // 宿主自己的 onError 抛错不能反过来打断引导流程
+    try {
+      options.onError?.(normalized)
+    } catch (secondary) {
+      if (typeof console !== 'undefined') console.error('[TapLu] onError 回调执行出错', secondary)
+    }
     emit({ type: 'error', error: normalized })
+  }
+
+  /**
+   * 播放前的结构校验。
+   *
+   * 默认 warn：把阻断性问题打印到控制台，但照旧尝试播放（免得一个拼错的步骤让整条引导消失）。
+   * strict：直接拒播并触发 onError，适合 JSON 由人或模型手写、希望「错就大声说」的场景。
+   */
+  function checkFlow(candidate: GuideFlow): boolean {
+    const mode = options.validate ?? 'warn'
+    if (mode === 'off') return true
+    const result = validateFlow(candidate)
+    if (result.ok) return true
+    const detail = formatIssues(result)
+    if (mode === 'strict') {
+      fail(new Error(`引导流程未通过校验：\n${detail}`))
+      return false
+    }
+    if (typeof console !== 'undefined') {
+      console.warn(`[TapLu] 引导流程「${String(candidate.key ?? '')}」存在阻断性问题，仍会尝试播放：\n${detail}`)
+    }
+    return true
   }
 
   function snapshot(): GuideState {
@@ -435,9 +463,19 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
   }
 
   /** 这一步是否属于当前页：没写 route 就算属于本页。 */
-  function stepOnThisPage(step: GuideStep): boolean {
+  function stepOnThisPage(step: GuideStep | null | undefined): boolean {
+    // 步骤本身写坏了（null、字符串）时当作「本页步骤」，交给渲染与校验兜底，
+    // 否则一条脏数据会让整条流程在当前页被判定为「不属于本页」而直接结束。
+    if (!step || typeof step !== 'object') return true
     const path = step.route?.path
     return !path || routeMatches(path, currentRoute())
+  }
+
+  /** 取某一步；写坏的步骤补一张空白卡，避免渲染层拿 null 去读属性 */
+  function stepAt(steps: GuideStep[], position: number): GuideStep {
+    const step = steps[position]
+    if (step && typeof step === 'object') return step
+    return { id: `step-${position}`, content: { title: '', body: '' } }
   }
 
   function show(target: number): void {
@@ -459,7 +497,7 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
     let onPage = target
     while (onPage < steps.length && !stepOnThisPage(steps[onPage] as GuideStep)) onPage += 1
     if (onPage >= steps.length) {
-      const parked = steps[target] as GuideStep
+      const parked = stepAt(steps, target)
       const parkedRoute = parked.route?.path
       if (parkedRoute) {
         continuation.write({ flowKey: flow.key, route: parkedRoute, stepIndex: target, at: Date.now() })
@@ -474,9 +512,18 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
 
     cleanup()
     index = target
-    const step = steps[target] as GuideStep
+    const step = stepAt(steps, target)
 
     const render = (value: ResolvedStep): void => {
+      // 渲染层是外部实现：它抛错时不能让异常冒到宿主的 next() 里，业务页面必须还能用
+      try {
+        renderUnsafe(value)
+      } catch (error) {
+        fail(error)
+      }
+    }
+
+    const renderUnsafe = (value: ResolvedStep): void => {
       const onMissPolicy = step.onMiss ?? 'skip'
 
       if (!value.element && step.target) {
@@ -598,10 +645,15 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
   }
 
   function begin(loaded: GuideFlow, from = 0): boolean {
-    if (!loaded.steps || loaded.steps.length === 0) {
-      fail(new Error(`引导流程 ${loaded.key} 没有步骤`))
+    if (!loaded || typeof loaded !== 'object') {
+      fail(new Error('引导流程不是对象：期望 { key, version, steps: [...] }'))
       return false
     }
+    if (!Array.isArray(loaded.steps) || loaded.steps.length === 0) {
+      fail(new Error(`引导流程 ${loaded.key ?? '(无 key)'} 没有步骤`))
+      return false
+    }
+    if (!checkFlow(loaded)) return false
     flow = loaded
     index = from
     active = true
