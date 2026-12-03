@@ -81,6 +81,19 @@ with sync_playwright() as p:
     highlighted = page.evaluate("() => document.querySelectorAll('.driver-active-element').length")
     note("锚点已高亮", highlighted >= 1, f"高亮元素 {highlighted}")
 
+    # 软键盘弹出（或地址栏收起）会让视口骤减，气泡要跟着重算，别被挡住
+    page.set_viewport_size({"width": W, "height": 420})
+    page.wait_for_timeout(700)
+    shrunk = rect_of(".driver-popover")
+    shrunk_ok = (
+        bool(shrunk)
+        and shrunk["top"] >= -1
+        and shrunk["bottom"] <= 421
+    )
+    note("视口骤减后气泡仍完整可见", shrunk_ok, str(shrunk))
+    page.set_viewport_size({"width": W, "height": H})
+    page.wait_for_timeout(600)
+
     page.screenshot(path="docs/assets/e2e-mobile-390-1203-1110.png")
     note("无 pageerror", not errors, str(errors))
 

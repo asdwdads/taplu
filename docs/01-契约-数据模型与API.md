@@ -522,7 +522,7 @@ interface GuideState {
 guide.on('change', (state: GuideState) => void)                    // 每次状态变化
 guide.on('step',   (state: GuideState, resolved: ResolvedStep) => void)
 guide.on('miss',   (report: GuideMissReport) => void)
-guide.on('end',    (result: { flowKey: string; reason: 'done'|'skipped'|'closed'|'error' }) => void)
+guide.on('end',    (result: { flowKey: string; reason: 'done'|'skipped'|'closed'|'route'|'error'|'interrupted' }) => void)
 guide.on('error',  (err: Error, ctx: object) => void)
 guide.off('step', handler)
 
@@ -658,9 +658,28 @@ else                        -> 跳过这一步（continueOnMiss）
 
 两处引导同时播放时，两套遮罩会互相盖住，用户的点击会先被上面那层吃掉，表现是「点了没反应」。因此内核默认占屏：
 
-- 新的引导开始播放时，先把页面上其它正在播放的实例以 `closed` 结束，再接管屏幕；
+- 新的引导开始播放时，先把页面上其它正在播放的实例以 `interrupted` 结束，再接管屏幕；
 - 想自己管（例如同一页面不同区域的两条互不相干的引导）：`createGuide({ exclusive: false })`；
 - 结束、跳过、关闭都会释放占用，不留残影。
+
+被抢占用 `interrupted` 而不是 `closed`，是因为这两件事的后果不一样：`closed` 表示用户自己关掉了，算「看过」，以后不再自动播；`interrupted` 表示被别人接手，用户没看完，进度只记 `started`，下次进页面还应该教。
+
+### 7.0.1 跨标签页
+
+同一份教程在两个标签页里各播一套，遮罩会各盖各的，进度也会互相覆盖——最后写的那个赢，用户看到的可能是「明明看完了又被重播」。
+
+内核用 `BroadcastChannel` 协调：任何一个实例开始播放时广播 `{ type: 'claim', tab, flowKey }`，收到同 `flowKey` 的广播且自己正在播的实例让出（同样是 `interrupted`）。
+
+```ts
+createGuide({ crossTab: 'halt' })    // 缺省：让出
+createGuide({ crossTab: 'ignore' })  // 各播各的，互不干扰
+```
+
+三条边界：
+
+- 只在浏览器支持 `BroadcastChannel` 时生效，老环境自动退化成「各标签页互不知情」，不报错；
+- 收到广播的前提是**同一条流程**（`flowKey` 相同），不同教程互不影响；
+- 广播的是「我要播」，不是「我在播到第几步」，所以它只解决抢屏与进度互相覆盖，不做跨标签的进度同步——续播靠 `taplu:continue` 便签。
 
 ### 7.1 拾取器（反向操作）
 

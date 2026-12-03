@@ -365,6 +365,15 @@ export interface GuideInstanceOptions {
   waitForElementMs?: number
   /** 同一页面是否只允许一处引导，缺省 true；关掉就会出现两套遮罩互相盖住 */
   exclusive?: boolean
+  /**
+   * 别的标签页开始播放同一条流程时，本页怎么处理。
+   *
+   * - `halt`（缺省）：让出，安静收起来并记 `interrupted`（不算看过，下次还会教）
+   * - `ignore`：各播各的，互不干扰
+   *
+   * 仅在浏览器支持 BroadcastChannel 时生效。
+   */
+  crossTab?: 'halt' | 'ignore'
   /** 锚点查找的根节点，缺省 document */
   root?: ParentNode
   /** 跨页续播记录的存放处，缺省 sessionStorage，窗口 30 分钟 */
@@ -396,12 +405,27 @@ export interface GuideState {
   canNext: boolean
 }
 
+/**
+ * 引导结束的原因。
+ *
+ * - `done` 走到最后一步
+ * - `skipped` 用户主动跳过
+ * - `closed` 用户关掉气泡（按 Esc、点关闭按钮）
+ * - `route` 本页的步骤播完，后续步骤在别的页面（已写续播便签）
+ * - `error` 出错中断
+ * - `interrupted` 被别处的引导抢占（同页另一条，或另一个标签页开始播同一条）
+ *
+ * 只有 `done`、`skipped`、`closed` 会写成「看过」；`interrupted` 记 `started`，
+ * 因为用户并没有看完，下次进页面还应该教。
+ */
+export type GuideEndReason = 'done' | 'skipped' | 'closed' | 'error' | 'route' | 'interrupted'
+
 export type GuideEvent =
   | { type: 'change'; state: GuideState }
   | { type: 'step'; state: GuideState; resolved: ResolvedStep }
   | { type: 'miss'; report: GuideMissReport }
   | { type: 'hit'; report: GuideHitReport }
-  | { type: 'end'; flowKey: string; reason: 'done' | 'skipped' | 'closed' | 'error' | 'route' }
+  | { type: 'end'; flowKey: string; reason: GuideEndReason }
   | { type: 'error'; error: Error }
 
 export type GuideEventHandler = (event: GuideEvent) => void

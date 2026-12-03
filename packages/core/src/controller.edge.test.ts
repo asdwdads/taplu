@@ -162,7 +162,8 @@ describe('同一页面上的两处引导', () => {
 
     expect(first.state().active).toBe(false)
     expect(second.state().active).toBe(true)
-    expect(ended).toEqual(['closed'])
+    // 被抢占不是「用户关掉」，所以记 interrupted——它不会被算作「看过」
+    expect(ended).toEqual(['interrupted'])
   })
 
   it('exclusive: false 时允许并存（供宿主自己管）', async () => {

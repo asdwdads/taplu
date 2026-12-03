@@ -210,6 +210,52 @@ export function driverRenderer(options: DriverRendererOptions = {}): GuideRender
   /** 引导开始前的焦点，收掉后还回去 */
   let returnFocus: HTMLElement | null = null
 
+  /** 视口监听的挂载点与防抖计时器 */
+  let viewportWatch: { win: Window; vv: VisualViewport | null; timer: number | null } | null = null
+
+  /**
+   * 重新定位气泡（防抖 150 毫秒）。
+   *
+   * 手机上软键盘弹出、地址栏收起都会改视口尺寸，而 driver.js 只在自己那套
+   * 时机里算位置，不会跟进。这里补一层：视口一变就让渲染层重算，
+   * 免得气泡被键盘挡住、或者停在已经滚走的位置。
+   */
+  function scheduleRefresh(): void {
+    const watch = viewportWatch
+    if (!watch) return
+    if (watch.timer !== null) watch.win.clearTimeout(watch.timer)
+    watch.timer = watch.win.setTimeout(() => {
+      if (!viewportWatch) return
+      viewportWatch.timer = null
+      if (instance?.isActive()) {
+        try {
+          instance.refresh()
+        } catch {
+          /* 重算失败不影响已经画出来的东西 */
+        }
+      }
+    }, 150)
+  }
+
+  function bindViewport(): void {
+    if (viewportWatch || typeof window === 'undefined') return
+    const vv = typeof window.visualViewport === 'object' ? window.visualViewport : null
+    viewportWatch = { win: window, vv, timer: null }
+    window.addEventListener('resize', scheduleRefresh)
+    vv?.addEventListener('resize', scheduleRefresh)
+    vv?.addEventListener('scroll', scheduleRefresh)
+  }
+
+  function unbindViewport(): void {
+    const watch = viewportWatch
+    if (!watch) return
+    watch.win.removeEventListener('resize', scheduleRefresh)
+    watch.vv?.removeEventListener('resize', scheduleRefresh)
+    watch.vv?.removeEventListener('scroll', scheduleRefresh)
+    if (watch.timer !== null) watch.win.clearTimeout(watch.timer)
+    viewportWatch = null
+  }
+
   function notifyUserClose(target: ShowContext): void {
     if (notifying) return
     notifying = true
@@ -346,6 +392,7 @@ export function driverRenderer(options: DriverRendererOptions = {}): GuideRender
         },
       }
 
+      bindViewport()
       driverInstance.setConfig(config)
       driverInstance.highlight(buildStep(resolved))
     },
@@ -363,6 +410,7 @@ export function driverRenderer(options: DriverRendererOptions = {}): GuideRender
     },
 
     destroy(): void {
+      unbindViewport()
       disposing = true
       try {
         if (instance?.isActive()) instance.destroy()

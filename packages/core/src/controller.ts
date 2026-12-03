@@ -5,6 +5,7 @@ import { createMemoryStore } from './store/memory'
 import { formatIssues, validateFlow } from './validate'
 import type {
   ContinuationStore,
+  GuideEndReason,
   GuideEventHandler,
   GuideFlow,
   GuideHitReport,
@@ -29,6 +30,9 @@ import type {
  */
 
 const DEFAULT_WAIT_MS = 3000
+
+/** 广播频道名：同源的所有标签页共用一条 */
+const CHANNEL_NAME = 'taplu:guide'
 
 export interface GuideInstance {
   /**
@@ -85,7 +89,7 @@ export interface GuideEventPayloads {
   step: [GuideState, ResolvedStep]
   miss: [GuideMissReport]
   hit: [GuideHitReport]
-  end: [{ flowKey: string; reason: 'done' | 'skipped' | 'closed' | 'error' }]
+  end: [{ flowKey: string; reason: GuideEndReason }]
   error: [Error, Record<string, unknown>]
 }
 
@@ -142,7 +146,7 @@ function hasBox(element: Element): boolean {
 }
 
 /** 同一页面同时只该有一处引导：两套遮罩互相盖住，用户的点击会先被上面那层吃掉 */
-const liveGuides = new Set<() => void>()
+const liveGuides = new Set<(by: string) => void>()
 
 export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
   const store: GuideStore = options.store ?? createMemoryStore()
@@ -360,24 +364,71 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
     }
   }
 
-  /** 被同一页面的另一处引导接管：安静收起来，别丢下第二套遮罩 */
-  function haltSelf(): void {
+  /** 被别处的引导接管：安静收起来，别丢下第二套遮罩 */
+  function haltSelf(by: string): void {
     if (!active) return
-    log('同一页面已有另一处引导开始播放，本处停止')
-    finish('closed')
+    log(`${by}开始播放引导，本处停止`)
+    finish('interrupted')
   }
 
-  /** 开始播放前占住屏幕：先把页面上其它正在播的引导收起来 */
+  /** 开始播放前占住屏幕：先把页面上其它正在播的引导收起来，再通知其它标签页 */
   function claimScreen(): void {
-    if (options.exclusive === false) return
-    for (const halt of Array.from(liveGuides)) {
-      if (halt === haltSelf) continue
-      halt()
+    // 同页互斥只在管得着的时候做；广播无论 exclusive 与否都要发，
+    // 否则「不同标签页之间互不共享 liveGuides」的情形就协调不起来了。
+    if (options.exclusive !== false) {
+      for (const halt of Array.from(liveGuides)) {
+        if (halt === haltSelf) continue
+        halt('同一页面的另一处引导')
+      }
+      liveGuides.add(haltSelf)
     }
-    liveGuides.add(haltSelf)
+    const channel = channelOf()
+    if (channel && flow) {
+      try {
+        channel.postMessage({ type: 'claim', tab: tabId, flowKey: flow.key })
+      } catch {
+        /* 广播失败不影响本页播放 */
+      }
+    }
   }
 
-  function finish(reason: 'done' | 'skipped' | 'closed' | 'error' | 'route'): void {
+  /**
+   * 跨标签页协调用的频道（懒创建）。
+   *
+   * 浏览器的 BroadcastChannel 只在同源标签页之间通消息；老环境没有这个构造器时
+   * 直接返回 null，行为退化成「各标签页互不知情」——这比抛错好。
+   */
+  function channelOf(): BroadcastChannel | null {
+    if (options.crossTab === 'ignore') return null
+    if (channel !== null) return channel
+    const ctor = (globalThis as { BroadcastChannel?: typeof BroadcastChannel }).BroadcastChannel
+    if (typeof ctor !== 'function') return null
+    try {
+      const created = new ctor(CHANNEL_NAME)
+      created.onmessage = (event: MessageEvent) => {
+        const data = event.data as { type?: string; tab?: string; flowKey?: string } | null
+        if (!data || data.type !== 'claim' || data.tab === tabId) return
+        if (!active || !flow || data.flowKey !== flow.key) return
+        haltSelf('另一个标签页')
+      }
+      channel = created
+      return created
+    } catch {
+      return null
+    }
+  }
+
+  function closeChannel(): void {
+    if (!channel) return
+    try {
+      channel.close()
+    } catch {
+      /* 已经关过了 */
+    }
+    channel = null
+  }
+
+  function finish(reason: GuideEndReason): void {
     liveGuides.delete(haltSelf)
     const finished = flow
     const key = finished?.key ?? ''
@@ -750,6 +801,9 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
   }
 
   let unroute: (() => void) | null = null
+  let channel: BroadcastChannel | null = null
+  /** 本实例的临时标识，用来忽略自己发出的广播 */
+  const tabId = Math.random().toString(36).slice(2) + Date.now().toString(36)
   if (options.autoResume !== false && options.router) {
     unroute = options.router.onChange((route) => {
       if (active) return
@@ -808,6 +862,7 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
     },
     destroy(): void {
       cleanup()
+      closeChannel()
       active = false
       renderer?.destroy()
       unroute?.()
