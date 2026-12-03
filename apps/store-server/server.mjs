@@ -222,6 +222,15 @@ async function handleApi(req, res, url) {
     if (flow.key !== key) {
       return json(res, 400, { error: 'key_mismatch', message: `流程 key（${flow.key}）与地址中的 key（${key}）不一致` })
     }
+    // 乐观并发：调用方带了 expectedUpdatedAt，就要求与库里的版本一致。
+    // 不一致返回 409 并把当前那一版带回去，由界面决定覆盖还是重新载入。
+    const expected = body?.expectedUpdatedAt
+    if (typeof expected === 'number' && Number.isFinite(expected)) {
+      const existing = db.records[key]
+      if (existing && existing.updatedAt !== expected) {
+        return json(res, 409, { error: 'conflict', current: existing, message: '这条引导在你编辑期间被改过' })
+      }
+    }
     const wanted = body.status === 'published' || body.status === 'draft' ? body.status : 'draft'
     const record = saveRecord(key, flow, wanted)
     if (body.status === 'published' || body.status === 'draft') record.status = body.status

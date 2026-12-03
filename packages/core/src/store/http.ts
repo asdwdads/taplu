@@ -6,6 +6,7 @@ import type {
   GuideHitReport,
   GuideMissReport,
   GuideProgress,
+  GuideSaveResult,
   GuideStore,
 } from '../types'
 
@@ -149,6 +150,15 @@ export function createHttpAdminStore(options: HttpStoreOptions): HttpAdminStore 
     }
   }
 
+  /** 读响应体，解析失败不抛错（409 的响应体缺字段时也要能走 conflict 分支） */
+  async function safeJson<T>(response: { json(): Promise<unknown> }): Promise<T | null> {
+    try {
+      return ((await response.json()) ?? null) as T | null
+    } catch {
+      return null
+    }
+  }
+
   async function send<T>(method: string, path: string, body?: unknown): Promise<T | null> {
     try {
       const response = await doFetch(`${base}${path}`, {
@@ -173,6 +183,39 @@ export function createHttpAdminStore(options: HttpStoreOptions): HttpAdminStore 
     },
     async saveRecord(record: GuideFlowRecord): Promise<GuideFlowRecord | null> {
       return send<GuideFlowRecord>('PUT', `/admin/flows/${encodeURIComponent(record.key)}`, record)
+    },
+    /**
+     * 带版本校验的保存。
+     *
+     * 服务端认可时返回 `{ ok: true, record }`；版本过期时（HTTP 409 或响应体带
+     * `current`）返回 `{ ok: false, reason: 'conflict', current }`，由调用方决定
+     * 覆盖还是重新载入。其余失败一律算 `error`，不抛错。
+     */
+    async saveRecordVersioned(
+      record: GuideFlowRecord,
+      expected: { updatedAt: number },
+    ): Promise<GuideSaveResult> {
+      const path = `/admin/flows/${encodeURIComponent(record.key)}`
+      let response: Awaited<ReturnType<FetchLike>>
+      try {
+        response = await doFetch(`${base}${path}`, {
+          method: 'PUT',
+          headers: headers(true),
+          credentials: options.credentials ?? 'same-origin',
+          body: JSON.stringify({ ...record, expectedUpdatedAt: expected.updatedAt }),
+        })
+      } catch (error) {
+        return { ok: false, reason: 'error', message: (error as Error)?.message }
+      }
+      if (response.status === 409) {
+        const payload = await safeJson<{ current?: GuideFlowRecord } | GuideFlowRecord>(response)
+        const current = payload && 'current' in payload ? payload.current : (payload as GuideFlowRecord | null)
+        return { ok: false, reason: 'conflict', current: current ?? null }
+      }
+      if (!response.ok) return { ok: false, reason: 'error', message: `保存失败：HTTP ${response.status}` }
+      const saved = await safeJson<GuideFlowRecord>(response)
+      if (!saved) return { ok: false, reason: 'error', message: '服务端返回的内容无法解析' }
+      return { ok: true, record: saved }
     },
     async deleteRecord(key: string): Promise<boolean> {
       const data = await send<{ ok?: boolean }>('DELETE', `/admin/flows/${encodeURIComponent(key)}`)

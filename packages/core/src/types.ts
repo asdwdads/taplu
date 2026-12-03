@@ -280,6 +280,17 @@ export interface GuideFlowRecord {
  * 与 `GuideStore` 分开，是为了让接入方按需实现——只要播放，就不必提供增删改；
  * 要做后台管理，再实现这一层即可（参考实现在 apps/store-server/）。
  */
+/**
+ * 带版本校验的保存结果。
+ *
+ * `conflict` 表示「你基于的那一版已经被人改过了」：服务端没有写入，并把当前
+ * 那一版一并返回，由界面决定是覆盖还是重新载入。
+ */
+export type GuideSaveResult =
+  | { ok: true; record: GuideFlowRecord }
+  | { ok: false; reason: 'conflict'; current: GuideFlowRecord | null }
+  | { ok: false; reason: 'error'; message?: string }
+
 export interface GuideAdminStore {
   listRecords(): GuideFlowRecord[] | Promise<GuideFlowRecord[]>
   /** 新建或整体覆盖一条记录（按 key 去重），返回落库后的记录 */
@@ -287,6 +298,17 @@ export interface GuideAdminStore {
   deleteRecord(key: string): boolean | Promise<boolean>
   /** 切换发布状态；只有 published 的记录对播放端可见 */
   setStatus(key: string, status: FlowStatus): GuideFlowRecord | null | Promise<GuideFlowRecord | null>
+  /**
+   * 带版本校验的保存（乐观并发控制）。
+   *
+   * 可选：不实现就退化成 `saveRecord` 的「后写覆盖先写」。
+   * 实现了、且调用方传了 `expectedUpdatedAt`，服务端应当在版本不一致时拒绝写入，
+   * 并返回当前那一版。这不需要数据库行锁——一条带条件的 update 就够。
+   */
+  saveRecordVersioned?(
+    record: GuideFlowRecord,
+    expected: { updatedAt: number },
+  ): GuideSaveResult | Promise<GuideSaveResult>
 }
 
 export interface GuideRouter {

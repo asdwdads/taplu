@@ -95,3 +95,66 @@ describe('createHttpAdminStore', () => {
     expect(await failStore.deleteRecord('demo')).toBe(false)
   })
 })
+
+describe('createHttpAdminStore.saveRecordVersioned', () => {
+  const record: GuideFlowRecord = { key: 'demo', flow, status: 'draft', createdAt: 1, updatedAt: 2 }
+
+  it('版本一致时返回落库后的记录', async () => {
+    const calls: Call[] = []
+    const saved = { ...record, updatedAt: 5 }
+    const store = createHttpAdminStore({
+      baseUrl: '/api/guides',
+      fetch: fakeFetch({ body: saved }, calls),
+    })
+
+    const result = await store.saveRecordVersioned!(record, { updatedAt: 2 })
+    expect(result).toEqual({ ok: true, record: saved })
+    expect(calls[0]?.method).toBe('PUT')
+    expect((calls[0]?.body as { expectedUpdatedAt?: number }).expectedUpdatedAt).toBe(2)
+  })
+
+  it('409 时返回 conflict，并带回当前那一版', async () => {
+    const calls: Call[] = []
+    const latest = { ...record, updatedAt: 99 }
+    const store = createHttpAdminStore({
+      baseUrl: '/api/guides',
+      fetch: fakeFetch({ ok: false, status: 409, body: { error: 'conflict', current: latest } }, calls),
+    })
+
+    const result = await store.saveRecordVersioned!(record, { updatedAt: 2 })
+    expect(result).toEqual({ ok: false, reason: 'conflict', current: latest })
+  })
+
+  it('409 但响应体没有 current 时不崩，current 为 null', async () => {
+    const store = createHttpAdminStore({
+      baseUrl: '/api/guides',
+      fetch: fakeFetch({ ok: false, status: 409, body: null }, []),
+    })
+
+    const result = await store.saveRecordVersioned!(record, { updatedAt: 2 })
+    expect(result).toEqual({ ok: false, reason: 'conflict', current: null })
+  })
+
+  it('其它错误算 error，不抛异常', async () => {
+    const store = createHttpAdminStore({
+      baseUrl: '/api/guides',
+      fetch: fakeFetch({ ok: false, status: 500, body: { error: 'boom' } }, []),
+    })
+
+    const result = await store.saveRecordVersioned!(record, { updatedAt: 2 })
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.reason).toBe('error')
+  })
+
+  it('网络异常算 error', async () => {
+    const store = createHttpAdminStore({
+      baseUrl: '/api/guides',
+      fetch: async () => {
+        throw new Error('断网')
+      },
+    })
+
+    const result = await store.saveRecordVersioned!(record, { updatedAt: 2 })
+    expect(result).toEqual({ ok: false, reason: 'error', message: '断网' })
+  })
+})
