@@ -63,7 +63,7 @@
           </thead>
           <tbody>
             <tr><td><code>createGuide(options?)</code></td><td><code>(options?: GuideInstanceOptions) =&gt; GuideInstance</code></td><td>创建播放实例。<strong>不传 <code>renderer</code> 时默认使用 <code>driverRenderer()</code></strong>；传 <code>renderer: null</code> 得到只跑状态机、不绘制界面的纯逻辑实例。</td></tr>
-            <tr><td><code>version</code></td><td><code>string</code></td><td>构建时写入的版本号，例如 <code>0.1.2</code>。</td></tr>
+            <tr><td><code>version</code></td><td><code>string</code></td><td>构建时写入的版本号，例如 <code>0.1.3</code>。</td></tr>
             <tr><td><code>NAME</code></td><td><code>'TapLu'</code></td><td>全局名常量。</td></tr>
             <tr><td><code>info()</code></td><td><code>() =&gt; TapLuInfo</code></td><td>返回 <code>{ name, version, renderer: 'driver' }</code>，用于自检。</td></tr>
             <tr><td><code>createFromRenderer(options)</code></td><td><code>(options) =&gt; GuideInstance</code></td><td>等价于 <code>createGuide</code>，但把 <code>renderer</code> 视为必填语义，便于自定义渲染层时表意清晰。</td></tr>
@@ -71,8 +71,8 @@
         </table>
         <div class="docs-note">
           <strong>最小可用片段</strong>
-          <pre><code>&lt;link rel="stylesheet" href="https://unpkg.com/@liuqinhang/taplu@0.1.2/dist/taplu.css"&gt;
-&lt;script src="https://unpkg.com/@liuqinhang/taplu@0.1.2/dist/taplu.iife.js"&gt;&lt;/script&gt;
+          <pre><code>&lt;link rel="stylesheet" href="https://unpkg.com/@liuqinhang/taplu@0.1.3/dist/taplu.css"&gt;
+&lt;script src="https://unpkg.com/@liuqinhang/taplu@0.1.3/dist/taplu.iife.js"&gt;&lt;/script&gt;
 &lt;script&gt;
   const guide = TapLu.createGuide({ store: TapLu.createMemoryStore({ flows: [flow] }) });
   guide.start('publish-normal');

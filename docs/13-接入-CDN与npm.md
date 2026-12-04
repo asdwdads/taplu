@@ -8,12 +8,21 @@
 | 项目 | 值 |
 | --- | --- |
 | 包名 | `@liuqinhang/taplu` |
-| 版本 | `0.1.2` |
-| 标签 | `latest` 指向 `0.1.2` |
+| 版本 | `0.1.3` |
+| 标签 | `latest` 指向 `0.1.3` |
 | 许可 | Apache-2.0 |
 | 产物 | `dist/taplu.iife.js`（全局变量 `TapLu`）、`dist/taplu.mjs`、`dist/taplu.cjs`、`dist/taplu.css`、`dist/index.d.ts` |
 
-`0.1.2` 是当前版本，`latest` 指向它。相对 `0.1.1` 的改动集中在健壮性：新增 `validateFlow()` 在播放前检查流程，`validate: 'strict'` 时不通过直接拒播；配置台在保存与导入前自动跑同一套检查并把问题列在面板里；锚点支持 shadow DOM 内部、没有可见尺寸时按 `onMiss` 降级；同一页面两处引导、以及多标签页同播同一流程时会互相让出（后者记 `interrupted`，不计入「看过」）；手机端把气泡按钮放大到 40px 触屏目标；管理端新增可选的保存版本校验（`saveRecordVersioned`），用于多人编辑同一条时拦住覆盖。
+`0.1.3` 是当前版本。相对 `0.1.2` 只修了一处：一条流程跨多页时，没写 `route` 的步骤（例如开头那句居中开场）原来在每个页面都被当成「本页步骤」，进入新页面时进度又从 1/N 开始；现在改成继承相邻步骤所在的页面，并且每渲染一步就记一次续播便签，进入新页时接着走。0.1.2 的内容见下面那张历史表。
+
+### 0.1.3 发布核对（2026-12-04）
+
+| 项目 | 结果 |
+| --- | --- |
+| 三包 `latest` / `next` | 均指向 `0.1.3` |
+| unpkg `taplu.iife.js` | 200，沙箱里 `TapLu.version === '0.1.3'`、`validateFlow` 可用、导出 34 项，97100 字节 |
+| unpkg `taplu.css` / `builder.iife.js` / `vue.iife.js` | 200，10429 / 111017 / 1601 字节 |
+| 新 CDN 片段的 `integrity` | 与 unpkg 实际文件逐字节校验一致 |
 
 ### 0.1.2 发布核对（2026-12-03）
 
@@ -33,7 +42,7 @@
 <link rel="stylesheet" href="https://unpkg.com/@liuqinhang/taplu@0.1.2/dist/taplu.css"
       integrity="sha384-DXApXm/Lxl0YZcPcoTqX9Vdal6ju/qBTyhNsrea9wN3WOZOSPivZ6QAp/uyaY7Fn" crossorigin="anonymous">
 <script src="https://unpkg.com/@liuqinhang/taplu@0.1.2/dist/taplu.iife.js"
-        integrity="sha384-jCUtg7aRORXdC9yrgwPpzJJyBW2S5FeCDfW1RQ+QrgU2ySdVTNOQxjl2ZcIz8jQk" crossorigin="anonymous"></script>
+        integrity="sha384-Ia/RSY1z1jyiNoY7DU4Jv2vvCVQP0QhkrJQGEpHqnjH0MWDXlcNg8eUMu+X67uCK" crossorigin="anonymous"></script>
 ```
 
 加载后通过全局变量 `TapLu` 使用：
