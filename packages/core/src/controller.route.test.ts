@@ -71,11 +71,27 @@ describe('一条流程跨多页', () => {
     await guide.startFlow(flow)
     guide.next()
 
-    expect(written).toHaveLength(1)
-    expect(written[0]).toMatchObject({ flowKey: 'cross3', route: '/b', stepIndex: 1 })
+    // 每一步渲染成功都会记一次，方便同页刷新接续；最后一次必须是「下一步在 B 页」
+    expect(written.length).toBeGreaterThanOrEqual(1)
+    expect(written[written.length - 1]).toMatchObject({ flowKey: 'cross3', route: '/b', stepIndex: 1 })
   })
 
-  it('没写 route 的步骤在任何页都算本页', async () => {
+  it('没写 route 的开场步骤跟着第一步所在页面，不会在每一页各出现一次', async () => {
+    // 第一步是跨页流程里的居中开场（没有 route），第二步在 /a，第三步在 /b
+    const flow = flowOf('intro', [card('intro', '开场'), card('a1', 'A 页', '/a'), card('b1', 'B 页', '/b')])
+    const onA = makeGuide(flow, '/a')
+    await onA.startFlow(flow)
+    expect(onA.state().step?.id).toBe('intro')
+    expect(onA.state().stepIndex).toBe(0)
+
+    const onB = makeGuide(flow, '/b')
+    await onB.startFlow(flow)
+    // 开场属于 /a，所以在 /b 上直接从 B 页那一步开始
+    expect(onB.state().step?.id).toBe('b1')
+    expect(onB.state().stepIndex).toBe(2)
+  })
+
+  it('没写 route 的单页流程在任何页都算本页', async () => {
     const flow = flowOf('loose', [card('any', '通用一步')])
     const guide = makeGuide(flow, '/whatever')
 

@@ -579,13 +579,52 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
     cleaning.push(disarm)
   }
 
-  /** 这一步是否属于当前页：没写 route 就算属于本页。 */
-  function stepOnThisPage(step: GuideStep | null | undefined): boolean {
+  /**
+   * 每一步归属哪一页。
+   *
+   * 步骤自己写了 route 就用它；没写的继承相邻步骤的页面——先往前找，找不到再往后找。
+   * 这样一条跨页流程里那句「居中开场」不会在每一个页面各出现一次：
+   * 它在第一步之前，于是跟着第一步所在页面走。整条流程都没写 route 时返回 null，
+   * 表示任意页面都能放（单页教程的常见写法）。
+   */
+  function pageRoutes(steps: GuideStep[]): Array<string | null> {
+    const own = steps.map((step) => {
+      const path = step && typeof step === 'object' ? step.route?.path : ''
+      return path && path.length > 0 ? path : null
+    })
+    const routes: Array<string | null> = own.slice()
+    let previous: string | null = null
+    for (let i = 0; i < routes.length; i += 1) {
+      if (own[i]) {
+        previous = own[i] ?? null
+        continue
+      }
+      routes[i] = previous
+    }
+    let next: string | null = null
+    for (let i = routes.length - 1; i >= 0; i -= 1) {
+      if (own[i]) {
+        next = own[i] ?? null
+        continue
+      }
+      if (!routes[i]) routes[i] = next
+    }
+    return routes
+  }
+
+  /** 当前流程每一步归属的页面；flow 为空时返回空数组 */
+  function currentPages(): Array<string | null> {
+    return flow ? pageRoutes(flow.steps) : []
+  }
+
+  /** 这一步是否属于当前页：没有归属页面（整条流程都没写 route）就算属于本页。 */
+  function stepOnThisPage(step: GuideStep | null | undefined, position: number): boolean {
     // 步骤本身写坏了（null、字符串）时当作「本页步骤」，交给渲染与校验兜底，
     // 否则一条脏数据会让整条流程在当前页被判定为「不属于本页」而直接结束。
     if (!step || typeof step !== 'object') return true
-    const path = step.route?.path
-    return !path || routeMatches(path, currentRoute())
+    const pages = currentPages()
+    const page = pages[position] ?? null
+    return !page || routeMatches(page, currentRoute())
   }
 
   /** 取某一步；写坏的步骤补一张空白卡，避免渲染层拿 null 去读属性 */
@@ -593,6 +632,21 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
     const step = steps[position]
     if (step && typeof step === 'object') return step
     return { id: `step-${position}`, content: { title: '', body: '' } }
+  }
+
+  /**
+   * 记下「这条流程停在哪一步」，供刷新与跳页后接续。
+   *
+   * 只在渲染成功后写。同一页刷新时便签的页面与当前页一致，resume() 会从这一步接着放；
+   * 跳到别的页面时页面对不上，resume() 不接，那条页面会从它自己的第一步开始——
+   * 这也正是「一条流程跨多页」想要的：每一页只放属于这一页的步骤。
+   */
+  function remember(position: number): void {
+    if (!flow) return
+    const step = stepAt(flow.steps, position)
+    const page = currentPages()[position] ?? currentRoute()
+    continuation.write({ flowKey: flow.key, route: page ?? currentRoute(), stepIndex: position, at: Date.now() })
+    void step
   }
 
   function show(target: number): void {
@@ -612,7 +666,7 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
     // 一条流程可以跨多页：不属于当前页的步骤不在这一页出现。
     // 后面还有属于本页的步骤就跳过去；一条都没有了，就留一张便签，到那一页再接着放。
     let onPage = target
-    while (onPage < steps.length && !stepOnThisPage(steps[onPage] as GuideStep)) onPage += 1
+    while (onPage < steps.length && !stepOnThisPage(steps[onPage] as GuideStep, onPage)) onPage += 1
     if (onPage >= steps.length) {
       const parked = stepAt(steps, target)
       const parkedRoute = parked.route?.path
@@ -687,6 +741,7 @@ export function createGuide(options: GuideInstanceOptions = {}): GuideInstance {
         onClose: () => finish('closed'),
       }
       renderer.show(value, ctx)
+      remember(target)
       armAction(step, value)
     }
 
